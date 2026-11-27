@@ -1767,6 +1767,24 @@ constexpr _Vp fsl(x86_avxsnc_tag, const _Vp& high, const _Vp& low, const _Sp& sh
 }
 #endif // __AVX512VBMI2__
 
+template<vec_of<std::int16_t> _Lhs, vec_of<std::int16_t> _Rhs, std::integral _Scalar>
+requires (dot_operands<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4)
+inline _Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+{
+  // The accumulator is at most 32 bits, so wrapping in 32 bits and truncating at the end is exact.
+  constexpr int numAccs = (_Lhs::size() + 1) / 2;
+  const auto sums = simd_bit_cast<std::uint32_t>(x86::pmaddwd(grow<2 * numAccs>(lhs), grow<2 * numAccs>(rhs)));
+  return static_cast<_Scalar>(static_cast<std::uint32_t>(init) + reduce(sums));
+}
+
+/// 8-bit inputs are widened to 16 bits, which represents every value and product exactly.
+template<vec_type _Lhs, vec_type _Rhs, std::integral _Scalar>
+requires (dot_operands<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
+          std::integral<typename _Lhs::value_type> && sizeof(typename _Lhs::value_type) == 1 &&
+          std::integral<typename _Rhs::value_type> && sizeof(typename _Rhs::value_type) == 1)
+inline _Scalar dot(x86_sse_tag tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+  { return dot(tag, rebind_cast<std::int16_t>(lhs), rebind_cast<std::int16_t>(rhs), init); }
+
 #if defined(__AVX10_2__)
 // Only a float initializer selects this path; other initializer types use the generic overload,
 // which would otherwise be ambiguous with this one.
