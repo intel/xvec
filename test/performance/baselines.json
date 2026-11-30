@@ -97,6 +97,60 @@
   "avxsnc": 8,
   "sse": 20
  },
+ "dot_f16": {
+  "avx": 93,
+  "avx10": 77,
+  "avx2": 85,
+  "avx512": 69,
+  "avxglc": 71,
+  "avxsnc": 74,
+  "sse": null
+ },
+ "dot_i16_i32": {
+  "avx": 79,
+  "avx10": 78,
+  "avx2": 78,
+  "avx512": 59,
+  "avxglc": 67,
+  "avxsnc": 59,
+  "sse": 544
+ },
+ "dot_i8_i32": {
+  "avx": 137,
+  "avx10": 103,
+  "avx2": 116,
+  "avx512": 86,
+  "avxglc": 92,
+  "avxsnc": 86,
+  "sse": 1041
+ },
+ "dot_u16_i16_i32": {
+  "avx": 79,
+  "avx10": 78,
+  "avx2": 78,
+  "avx512": 59,
+  "avxglc": 67,
+  "avxsnc": 59,
+  "sse": 544
+ },
+ "dot_u8_i8_i32": {
+  "avx": 201,
+  "avx10": 84,
+  "avx2": 97,
+  "avx512": 71,
+  "avxglc": 73,
+  "avxsnc": 71,
+  "sse": 440
+ },
+ "dot_u8_u8_i32": {
+  "avx": 201,
+  "avx10": 84,
+  "avx2": 99,
+  "avx512": 71,
+  "avxglc": 73,
+  "avxsnc": 71,
+  "sse": 440
+ },
  "eq_cf32": {
   "avx": 9,
   "avx10": 15,
@@ -177,15 +231,6 @@
   "avxglc": 33,
   "avxsnc": 26,
   "sse": 10
- },
- "inner_product_f16": {
-  "avx": 93,
-  "avx10": 77,
-  "avx2": 85,
-  "avx512": 69,
-  "avxglc": 71,
-  "avxsnc": 74,
-  "sse": null
  },
  "load_masked_u32": {
   "avx": 17,
