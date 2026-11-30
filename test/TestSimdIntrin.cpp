@@ -87,3 +87,101 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Dpphps, TypeParam, DpphpsTypes)
 }
 #endif
 
+#if ((defined(__AVX512VNNI__) && defined(__AVX512VL__)) || defined(__AVX10_2__)) && !defined(_XVEC_FORCE_SCALAR)
+template<typename _A, typename _B, typename _Acc, bool _Sat, typename _Fn>
+void checkVnni(_Fn fn, int per, int limit)
+{
+  const _A a = GetRandomVector<_A>(limit);
+  const _B b = GetRandomVector<_B>(limit);
+  using T = typename _Acc::value_type;
+  const _Acc acc([](auto i) -> T {
+    return i % 3 == 0 ? std::numeric_limits<T>::max() :
+           i % 3 == 1 ? std::numeric_limits<T>::min() : T(i);
+  });
+  const _Acc r = fn(a, b, acc);
+  for (int i = 0; i < _Acc::size(); ++i)
+  {
+    std::int64_t sum = acc[i];
+    for (int j = 0; j < per; ++j)
+      sum += std::int64_t(a[per * i + j]) * std::int64_t(b[per * i + j]);
+    if constexpr (_Sat)
+      sum = std::clamp<std::int64_t>(sum, std::numeric_limits<T>::min(), std::numeric_limits<T>::max());
+    BOOST_TEST(r[i] == static_cast<T>(sum));
+  }
+}
+
+// AllSizes gives the input element count; the accumulator count is derived from it so
+// that inputs stay within compiler vector limits, rounded down to whole groups of inputs.
+template<int _N, int _Per>
+inline constexpr int vnniAccs = std::max(1, _N / _Per);
+
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
+BOOST_AUTO_TEST_CASE_TEMPLATE(Dpbusd, TypeParam, AllSizes)
+{
+  using Acc = xvec::simd::vec<std::int32_t, vnniAccs<TypeParam::value, 4>>;
+  using U = xvec::simd::vec<std::uint8_t, 4 * vnniAccs<TypeParam::value, 4>>;
+  using I = xvec::simd::vec<std::int8_t, 4 * vnniAccs<TypeParam::value, 4>>;
+  checkVnni<U, I, Acc, true>([](auto a, auto b, auto c) { return xvec::simd::x86::dpbusds(a, b, c); }, 4, 100);
+  checkVnni<I, U, Acc, true>([](auto a, auto b, auto c) { return xvec::simd::x86::dpbusds(a, b, c); }, 4, 100);
+
+  // char is a distinct type, so test it as well.
+  using C = xvec::simd::vec<char, 4 * vnniAccs<TypeParam::value, 4>>;
+  using Other = std::conditional_t<std::is_signed_v<char>, U, I>;
+  checkVnni<C, Other, Acc, false>([](auto a, auto b, auto c) { return xvec::simd::x86::dpbusd(a, b, c); }, 4, 100);
+
+  // Swapped operand order gives the same result.
+  const U u = GetRandomVector<U>(100);
+  const I i = GetRandomVector<I>(100);
+  BOOST_TEST(xvec::simd::all_of(xvec::simd::x86::dpbusd(i, u, Acc(0)) == xvec::simd::x86::dpbusd(u, i, Acc(0))));
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(Dpwssd, TypeParam, AllSizes)
+{
+  using Acc = xvec::simd::vec<std::int32_t, vnniAccs<TypeParam::value, 2>>;
+  using H = xvec::simd::vec<std::int16_t, 2 * vnniAccs<TypeParam::value, 2>>;
+  checkVnni<H, H, Acc, false>([](auto a, auto b, auto c) { return xvec::simd::x86::dpwssd(a, b, c); }, 2, 30000);
+  checkVnni<H, H, Acc, true>([](auto a, auto b, auto c) { return xvec::simd::x86::dpwssds(a, b, c); }, 2, 30000);
+}
+
+// Wrapping and saturating forms differ only on overflow.
+BOOST_AUTO_TEST_CASE(DpwssdWrapAndSaturate)
+{
+  using Acc = xvec::simd::vec<std::int32_t, 4>;
+  using H = xvec::simd::vec<std::int16_t, 8>;
+  const H m(std::int16_t(-32768));
+  const Acc top(0x7fffffff);
+  BOOST_TEST(xvec::simd::x86::dpwssd(m, m, top)[0] == std::int32_t(0x7fffffffu + 0x80000000u));
+  BOOST_TEST(xvec::simd::x86::dpwssds(m, m, top)[0] == 0x7fffffff);
+}
+#endif
+
+#if defined(__AVX10_2__)
+BOOST_AUTO_TEST_CASE_TEMPLATE(DpSameSignBytes, TypeParam, AllSizes)
+{
+  using namespace xvec::simd;
+  using S = vec<std::int8_t, 4 * vnniAccs<TypeParam::value, 4>>;
+  using U = vec<std::uint8_t, 4 * vnniAccs<TypeParam::value, 4>>;
+  using I32 = vec<std::int32_t, vnniAccs<TypeParam::value, 4>>;
+  using U32 = vec<std::uint32_t, vnniAccs<TypeParam::value, 4>>;
+  checkVnni<S, S, I32, false>(x86::dpbssd<S, I32>, 4, 127);
+  checkVnni<S, S, I32, true>(x86::dpbssds<S, I32>, 4, 127);
+  checkVnni<U, U, U32, false>(x86::dpbuud<U, U32>, 4, 255);
+  checkVnni<U, U, U32, true>(x86::dpbuuds<U, U32>, 4, 255);
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(DpUnsignedWords, TypeParam, AllSizes)
+{
+  using namespace xvec::simd;
+  using S = vec<std::int16_t, 2 * vnniAccs<TypeParam::value, 2>>;
+  using U = vec<std::uint16_t, 2 * vnniAccs<TypeParam::value, 2>>;
+  using I32 = vec<std::int32_t, vnniAccs<TypeParam::value, 2>>;
+  using U32 = vec<std::uint32_t, vnniAccs<TypeParam::value, 2>>;
+  checkVnni<U, U, U32, false>(x86::dpwuud<U, U32>, 2, 65535);
+  checkVnni<U, U, U32, true>(x86::dpwuuds<U, U32>, 2, 65535);
+  checkVnni<U, S, I32, false>(x86::dpwusd<U, S, I32>, 2, 32767);
+  checkVnni<S, U, I32, false>(x86::dpwusd<S, U, I32>, 2, 32767);
+  checkVnni<U, S, I32, true>(x86::dpwusds<U, S, I32>, 2, 32767);
+  checkVnni<S, U, I32, true>(x86::dpwusds<S, U, I32>, 2, 32767);
+}
+#endif
+#endif
