@@ -1126,17 +1126,49 @@ saturating_cast(generic_tag, const _From& input) noexcept
   return rebind_cast<_To>(value);
 }
 
-/// @brief Compute the inner product of two FP16 vectors, accumulated in FP32.
-/// The inputs are widened to FP32 before multiplying to improve precision.
-/// @tparam _Vp The FP16 vec type.
+/// The type of the product of two elements. This is the default result type of dot.
+template<typename _Lhs, typename _Rhs>
+using dot_product_t = decltype(std::declval<_Lhs>() * std::declval<_Rhs>());
+
+/// Operands accepted by dot: two equally sized vectors of arithmetic elements, and an arithmetic initial value.
+template<typename _Lhs, typename _Rhs, typename _Scalar>
+concept dot_operands = 
+  vec_arithmetic<_Lhs> && vec_arithmetic<_Rhs> &&
+  (_Lhs::size() == _Rhs::size()) &&
+  is_arithmetic_like_v<_Scalar> && !std::same_as<std::remove_cvref_t<_Scalar>, bool>;
+
+/// @brief Compute the dot product of two vectors.
+/// The sum is accumulated in the common type of the element product type and the type of init. Integer
+/// sums wrap on overflow. The result is converted to the type of init, which truncates (or rounds)
+/// when init is narrower than the accumulator.
 /// @param lhs The first vector.
 /// @param rhs The second vector.
 /// @param init The value added to the sum of products.
 /// @return init plus the sum of lhs[i] * rhs[i].
-template<vec_type _Vp>
-requires is_fp16_v<typename _Vp::value_type>
-constexpr float inner_product(generic_tag, const _Vp& lhs, const _Vp& rhs, float init)
-  { return init + reduce(rebind_cast<float>(lhs) * rebind_cast<float>(rhs)); }
+template<typename _Lhs, typename _Rhs, typename _Scalar>
+requires dot_operands<_Lhs, _Rhs, _Scalar>
+constexpr _Scalar dot(generic_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+{
+  using _Acc = std::common_type_t<dot_product_t<typename _Lhs::value_type, typename _Rhs::value_type>, _Scalar>;
+  if constexpr (std::is_integral_v<_Acc>)
+  {
+    // Unsigned arithmetic gives the required wrap-around without signed overflow, which is undefined in C++.
+    using _Wrap = std::make_unsigned_t<_Acc>;
+    return static_cast<_Scalar>(static_cast<_Wrap>(init) +
+                                reduce(rebind_cast<_Wrap>(lhs) * rebind_cast<_Wrap>(rhs)));
+  }
+  else if constexpr (vectorizable<_Acc>)
+    return static_cast<_Scalar>(static_cast<_Acc>(init) +
+                                reduce(rebind_cast<_Acc>(lhs) * rebind_cast<_Acc>(rhs)));
+  else
+  {
+    // The accumulator (e.g. long double) has no vector form, so accumulate in order with scalars.
+    _Acc sum = static_cast<_Acc>(init);
+    for (int i = 0; i < _Lhs::size(); ++i)
+      sum += static_cast<_Acc>(lhs[i]) * static_cast<_Acc>(rhs[i]);
+    return static_cast<_Scalar>(sum);
+  }
+}
 
 template<typename _Vendor, typename _Tp, typename _Abi>
 constexpr basic_vec<_Tp, _Abi> byteswap(_Vendor, const basic_vec<_Tp, _Abi>& x) noexcept {
