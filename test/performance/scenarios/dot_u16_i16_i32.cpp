@@ -5,12 +5,11 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
 //===----------------------------------------------------------------------===//
-
 #include <xvec/simd>
 
-extern "C" float xvec_inner_product_f16(const xvec::simd::vec<_Float16, 128> x,
-                                        const xvec::simd::vec<_Float16, 128> y,
-                                        const float init)
+extern "C" std::int32_t xvec_dot_u16_i16_i32(const xvec::simd::vec<std::uint16_t, 128> x,
+                          const xvec::simd::vec<std::int16_t, 128> y,
+                          const std::int32_t init)
 {
-  return inner_product(x, y, init);
+  return dot(x, y, init);
 }

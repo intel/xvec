@@ -84,31 +84,48 @@ constexpr rebind_t<_Up, _Vp> saturating_cast(const _Vp& v) noexcept {
 /// @} cpp29_p2956
 
 /**
- * @defgroup xvec_inner_product FP16 inner product
- * @brief Accumulate FP16 products into an FP32 result.
+ * @defgroup xvec_dot Dot product
+ * @brief Sum of the products of two vectors, following std::linalg::dot.
  * @{
  */
 
-/// @brief Compute the inner product of two FP16 vectors of any size, accumulating
-/// in FP32. The FP16 inputs are widened to FP32 for the multiplication and
-/// accumulation, to improve precision and avoid FP16 overflow. Targets with a
-/// native FP16 dot-product instruction use it; otherwise the products are
-/// formed and summed in FP32.
-/// @tparam _Vp The FP16 basic_vec type.
+/// @brief Compute the dot product of two vectors of any size, as in `std::linalg::dot`.
+/// The products are accumulated in the common type of the element product type
+/// (`decltype(lhs[0] * rhs[0])`) and the type of init, so a higher-precision init widens the
+/// whole computation. For example, FP16 inputs with an FP32 init are widened and accumulated
+/// in FP32, and 8-bit or 16-bit integers with a 64-bit init are accumulated in 64 bits.
+/// Integer sums wrap on overflow. The result has the type of init; if init is narrower than the
+/// accumulator, the final sum is converted to it (truncated or rounded). Targets with a native
+/// dot-product instruction use it where the types allow.
+/// @tparam _Lhs The first vec type.
+/// @tparam _Rhs The second vec type, with the same size as the first.
+/// @tparam _Scalar The arithmetic result and initial value type.
 /// @param lhs The first vector.
 /// @param rhs The second vector.
 /// @param init The initial value added to the sum of products.
-/// @return init plus the sum of lhs[i] * rhs[i] as an FP32 value.
-template<vec_type _Vp>
-requires detail::is_fp16_v<typename _Vp::value_type>
-constexpr float inner_product(const _Vp& lhs, const _Vp& rhs, float init = 0.0f)
+/// @return init plus the sum of lhs[i] * rhs[i].
+template<typename _Lhs, typename _Rhs, typename _Scalar>
+requires detail::dot_operands<_Lhs, _Rhs, _Scalar>
+constexpr _Scalar dot(const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   if (std::is_constant_evaluated())
-    return detail::inner_product(generic_tag{}, lhs, rhs, init);
+    return detail::dot(generic_tag{}, lhs, rhs, init);
   else
-    return detail::inner_product(target, lhs, rhs, init);
+    return detail::dot(target, lhs, rhs, init);
 }
 
-/// @} xvec_inner_product
+/// @brief Compute the dot product of two vectors, accumulating in the element product type.
+/// The result type is `decltype(lhs[0] * rhs[0])`. Integers narrower than int are therefore
+/// accumulated in int, and FP16 inputs are accumulated in FP16. Pass an explicit init of a wider
+/// type to accumulate in higher precision.
+/// @param lhs The first vector.
+/// @param rhs The second vector.
+/// @return The sum of lhs[i] * rhs[i].
+template<typename _Lhs, typename _Rhs>
+requires (vec_arithmetic<_Lhs> && vec_arithmetic<_Rhs>)
+constexpr auto dot(const _Lhs& lhs, const _Rhs& rhs)
+  { return dot(lhs, rhs, detail::dot_product_t<typename _Lhs::value_type, typename _Rhs::value_type>{}); }
+
+/// @} xvec_dot
 
 } // namespace _XVEC_NAMESPACE::simd
