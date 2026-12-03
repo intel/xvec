@@ -108,16 +108,16 @@
  },
  "dot_i16_i32": {
   "avx": 48,
-  "avx10": 52,
+  "avx10": 51,
   "avx2": 40,
   "avx512": 38,
-  "avxglc": 41,
-  "avxsnc": 41,
+  "avxglc": 40,
+  "avxsnc": 38,
   "sse": 70
  },
  "dot_i8_i32": {
   "avx": 82,
-  "avx10": 66,
+  "avx10": 68,
   "avx2": 65,
   "avx512": 54,
   "avxglc": 55,
@@ -126,7 +126,16 @@
  },
  "dot_u16_i16_i32": {
   "avx": 79,
-  "avx10": 78,
+  "avx10": 68,
+  "avx2": 78,
+  "avx512": 59,
+  "avxglc": 67,
+  "avxsnc": 59,
+  "sse": 544
+ },
+ "dot_u16_u16_i32": {
+  "avx": 79,
+  "avx10": 68,
   "avx2": 78,
   "avx512": 59,
   "avxglc": 67,
@@ -135,16 +144,16 @@
  },
  "dot_u8_i8_i32": {
   "avx": 82,
-  "avx10": 66,
+  "avx10": 68,
   "avx2": 65,
   "avx512": 54,
-  "avxglc": 55,
-  "avxsnc": 54,
+  "avxglc": 57,
+  "avxsnc": 48,
   "sse": 184
  },
  "dot_u8_u8_i32": {
   "avx": 82,
-  "avx10": 66,
+  "avx10": 68,
   "avx2": 66,
   "avx512": 54,
   "avxglc": 55,
