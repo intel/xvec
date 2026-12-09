@@ -1204,6 +1204,98 @@ saturating_cast(x86_avx512_tag, const basic_vec<_Tp, _Abi>& value) noexcept
   };
   return chunked_invoke(wrapper, value);
 }
+
+template<fundamental_unsigned_integer _Up, typename _Abi>
+requires (sizeof(_Up) <= sizeof(std::uint32_t))
+constexpr auto saturating_cast(x86_avx512_tag tag, const basic_vec<float, _Abi>& value) noexcept
+{
+  return chunked_invoke([=](auto x) {
+    // Only the ZMM conversion supports SAE. Grow short chunks and discard padding after narrowing.
+    constexpr auto width = vec<typename decltype(x)::value_type>::size();
+    const auto input = grow<width>(x).to_register();
+    // MAXPS returns its second operand for NaN. After flooring at zero,
+    // unsigned truncation's overflow result (UINT32_MAX) is already saturated.
+    const auto nonnegative = _mm512_max_round_ps(input, _mm512_setzero_ps(), _MM_FROUND_NO_EXC);
+    const vec<std::uint32_t, width> words(_mm512_cvtt_roundps_epu32(nonnegative, _MM_FROUND_NO_EXC));
+    return extract<0, decltype(x)::size()>(saturating_cast<_Up>(tag, words));
+  }, value);
+}
+#endif
+
+#if defined(__AVX10_2__)
+template<fundamental_integer _Up, vec_floating_point _Vp>
+requires (sizeof(_Up) == 1 && (vec_of<_Vp, float> || is_fp16_v<typename _Vp::value_type>))
+constexpr auto saturating_convert_in_place(const _Vp& x) noexcept
+{
+  using _Tp = typename _Vp::value_type;
+  constexpr auto bytes = _Vp::size() * sizeof(_Tp);
+  constexpr bool s = std::is_signed_v<_Up>;
+  const auto input = x.to_register();
+  if constexpr (is_fp16_v<_Tp>) {
+    if constexpr (bytes <= 16)      return s ? _mm_ipcvtts_ph_epi8(input)    : _mm_ipcvtts_ph_epu8(input);
+    else if constexpr (bytes <= 32) return s ? _mm256_ipcvtts_ph_epi8(input) : _mm256_ipcvtts_ph_epu8(input);
+    else                            return s ? _mm512_ipcvtts_ph_epi8(input) : _mm512_ipcvtts_ph_epu8(input);
+  } else {
+    if constexpr (bytes <= 16)      return s ? _mm_ipcvtts_ps_epi8(input)    : _mm_ipcvtts_ps_epu8(input);
+    else if constexpr (bytes <= 32) return s ? _mm256_ipcvtts_ps_epi8(input) : _mm256_ipcvtts_ps_epu8(input);
+    else                            return s ? _mm512_ipcvtts_ps_epi8(input) : _mm512_ipcvtts_ps_epu8(input);
+  }
+}
+
+template<fundamental_integer _Up, vec_floating_point _Vp>
+requires ((sizeof(_Up) == 4 || sizeof(_Up) == 8) && (vec_of<_Vp, float> || vec_of<_Vp, double>))
+constexpr auto saturating_convert_packed(const _Vp& x) noexcept
+{
+  constexpr auto bytes = _Vp::size() * std::max(sizeof(typename _Vp::value_type), sizeof(_Up));
+  constexpr bool s = std::is_signed_v<_Up>;
+  const auto input = x.to_register();
+  if constexpr (vec_of<_Vp, float> && sizeof(_Up) == 8) {
+    if constexpr (bytes <= 16)      return s ? _mm_cvtts_ps_epi64(input)    : _mm_cvtts_ps_epu64(input);
+    else if constexpr (bytes <= 32) return s ? _mm256_cvtts_ps_epi64(input) : _mm256_cvtts_ps_epu64(input);
+    else                            return s ? _mm512_cvtts_ps_epi64(input) : _mm512_cvtts_ps_epu64(input);
+  } else if constexpr (vec_of<_Vp, float>) {
+    if constexpr (bytes <= 16)      return s ? _mm_cvtts_ps_epi32(input)    : _mm_cvtts_ps_epu32(input);
+    else if constexpr (bytes <= 32) return s ? _mm256_cvtts_ps_epi32(input) : _mm256_cvtts_ps_epu32(input);
+    else                            return s ? _mm512_cvtts_ps_epi32(input) : _mm512_cvtts_ps_epu32(input);
+  } else if constexpr (sizeof(_Up) == 8) {
+    if constexpr (bytes <= 16)      return s ? _mm_cvtts_pd_epi64(input)    : _mm_cvtts_pd_epu64(input);
+    else if constexpr (bytes <= 32) return s ? _mm256_cvtts_pd_epi64(input) : _mm256_cvtts_pd_epu64(input);
+    else                            return s ? _mm512_cvtts_pd_epi64(input) : _mm512_cvtts_pd_epu64(input);
+  } else {
+    if constexpr (bytes <= 16)      return s ? _mm_cvtts_pd_epi32(input)    : _mm_cvtts_pd_epu32(input);
+    else if constexpr (bytes <= 32) return s ? _mm256_cvtts_pd_epi32(input) : _mm256_cvtts_pd_epu32(input);
+    else                            return s ? _mm512_cvtts_pd_epi32(input) : _mm512_cvtts_pd_epu32(input);
+  }
+}
+
+template<fundamental_integer _Up, vec_floating_point _Vp>
+requires (vec_of<_Vp, float> || vec_of<_Vp, double> ||
+          (is_fp16_v<typename _Vp::value_type> && sizeof(_Up) == 1))
+constexpr auto saturating_cast(x86_avx10_tag tag, const _Vp& value) noexcept
+{
+  using _Tp = typename _Vp::value_type;
+  // Both the input and the converted elements must fit in one register per chunk.
+  constexpr auto width = std::min(vec<_Tp>::size(), vec<_Up>::size());
+
+  return chunked_invoke<width>([=]<typename _Chunk>(_Chunk x) {
+    if constexpr (sizeof(_Up) == 1 && !std::same_as<_Tp, double>) {
+      // FP16/FP32 -> byte with saturate in place. The converted bytes occupy
+      // only the low byte of each input-sized element, so need packing into a
+      // smaller vec.
+      const auto converted = saturating_convert_in_place<_Up>(x);
+      return rebind_cast<_Up>(rebind_t<container_for_type<_Tp>, _Chunk>(converted));
+    } else if constexpr (sizeof(_Up) < 4) {
+      // No direct saturating FP32/FP64 -> 16-bit or FP64 -> byte conversion.
+      // Saturate to 32 bits with matching signedness, and then saturate to the
+      // narrower range. The first saturation preserves both final endpoints.
+      using _Word = std::conditional_t<std::is_signed_v<_Up>, std::int32_t, std::uint32_t>;
+      return saturating_cast<_Up>(tag, rebind_t<_Word, _Chunk>(saturating_convert_packed<_Word>(x)));
+    } else {
+      // The 32- and 64-bit conversions already produce packed destination elements.
+      return rebind_t<_Up, _Chunk>(saturating_convert_packed<_Up>(x));
+    }
+  }, value);
+}
 #endif
 
 /// In-lane (128-bit) byte shuffles
