@@ -473,6 +473,121 @@ void checkSaturatingCast(const V& value)
     boost::test_tools::per_element());
 }
 
+using FloatingCastTypes = mp11::mp_product<mp11::mp_list, FloatTypes, IntegerTypes>;
+
+template<typename To, typename From>
+concept CanSaturatingCast = requires (xvec::simd::vec<From> v) {
+  xvec::simd::saturating_cast<To>(v);
+};
+
+// Unlike signed char and unsigned char, plain char is not a signed or unsigned
+// integer type in [basic.fundamental], regardless of its underlying signedness.
+static_assert(!CanSaturatingCast<char, int>);
+static_assert(!CanSaturatingCast<char, float>);
+static_assert(!CanSaturatingCast<int, char>);
+
+template<typename TypeParam>
+struct FloatingSatCastCases {
+  using From = mp11::mp_first<TypeParam>;
+  using To = mp11::mp_second<TypeParam>;
+  using F = std::numeric_limits<From>;
+  using I = std::numeric_limits<To>;
+
+  // When the integer range contains every finite source magnitude, the
+  // last representable input before saturation is simply F::max().
+  static constexpr bool allFiniteFit = F::max_exponent <= I::digits;
+  static constexpr double upper = 2.0 * (std::uint64_t{1} << (I::digits - 1));
+  static constexpr From edge = allFiniteFit ? F::infinity() : From(upper);
+  static constexpr From inside = allFiniteFit ? F::max() : From(upper - upper / 2 * F::epsilon());
+
+  static constexpr auto values = std::to_array<From>({
+    0.0, -0.0, F::quiet_NaN(), -F::quiet_NaN(), F::signaling_NaN(),
+    F::infinity(), -F::infinity(),
+    0.75, -0.75, 42.75, -42.75,
+    inside, -inside, edge, -edge, F::max(), F::lowest(),
+    F::denorm_min(), -F::denorm_min(), F::min(), -F::min()
+  });
+  static constexpr auto expected = std::to_array<To>({
+    0, 0, 0, 0, 0, I::max(), I::lowest(),
+    0, 0, 42, I::is_signed ? -42 : 0,
+    To(inside), I::is_signed ? To(-inside) : To(0), I::max(), I::lowest(),
+    allFiniteFit ? To(F::max()) : I::max(),
+    allFiniteFit && I::is_signed ? To(F::lowest()) : I::lowest(),
+    0, 0, 0, 0
+  });
+  static_assert(values.size() == expected.size());
+};
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(ScalarFloatingSatCastConstexpr, TypeParam, FloatingCastTypes)
+{
+  using Cases = FloatingSatCastCases<TypeParam>;
+  using To = typename Cases::To;
+  using xvec::simd::detail::saturating_cast;
+
+  static_assert([] {
+    for (std::size_t i = 0; i < Cases::values.size(); ++i) {
+      const auto x = Cases::values[i];
+      if (!__builtin_isnan(x) && saturating_cast<To>(x) != Cases::expected[i])
+        return false;
+    }
+    return true;
+  }());
+  static_assert(!requires {
+    typename std::integral_constant<To, saturating_cast<To>(Cases::F::quiet_NaN())>;
+  });
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(ScalarFloatingSatCast, TypeParam, FloatingCastTypes)
+{
+  using Cases = FloatingSatCastCases<TypeParam>;
+  using xvec::simd::detail::saturating_cast;
+
+  for (std::size_t i = 0; i < Cases::values.size(); ++i)
+    BOOST_TEST_CONTEXT("case " << i)
+      BOOST_TEST(+saturating_cast<typename Cases::To>(Cases::values[i]) == +Cases::expected[i]);
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(VectorFloatingSatCast, TypeParam, FloatingCastTypes)
+{
+  using Cases = FloatingSatCastCases<TypeParam>;
+  using V = xvec::simd::vec<typename Cases::From, Cases::values.size()>;
+  const auto input = xvec::simd::unchecked_load<V>(Cases::values);
+  BOOST_TEST(to_array(saturating_cast<typename Cases::To>(input)) == Cases::expected,
+             boost::test_tools::per_element());
+}
+
+BOOST_AUTO_TEST_CASE_TEMPLATE(ShortVectorFloatingSatCast, TypeParam, FloatingCastTypes)
+{
+  using Cases = FloatingSatCastCases<TypeParam>;
+  auto check = []<int N>() {
+    using V = xvec::simd::vec<typename Cases::From, N>;
+    for (std::size_t i = 0; i < Cases::values.size(); i += N) {
+      const auto count = std::min<std::size_t>(N, Cases::values.size() - i);
+      const auto input = xvec::simd::partial_load<V>(Cases::values.begin() + i, count);
+      const auto result = saturating_cast<typename Cases::To>(input);
+      for (std::size_t j = 0; j < count; ++j)
+        BOOST_TEST(+result[j] == +Cases::expected[i + j]);
+    }
+  };
+  check.template operator()<2>();
+  check.template operator()<4>();
+  check.template operator()<8>();
+  check.template operator()<16>();
+}
+
+#if defined(_XVEC_HAS_CONSTEXPR)
+BOOST_AUTO_TEST_CASE_TEMPLATE(VectorFloatingSatCastConstexpr, TypeParam, FloatingCastTypes)
+{
+  using Cases = FloatingSatCastCases<TypeParam>;
+  using V = xvec::simd::vec<typename Cases::From, Cases::values.size()>;
+  constexpr V input([](auto i) {
+    const auto x = Cases::values[i];
+    return __builtin_isnan(x) ? typename Cases::From(0) : x;
+  });
+  static_assert(to_array(saturating_cast<typename Cases::To>(input)) == Cases::expected);
+}
+#endif
+
 template<typename V>
 void checkAllSaturatingCasts(const V& value)
 {
