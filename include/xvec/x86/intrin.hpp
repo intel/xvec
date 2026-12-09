@@ -147,8 +147,6 @@ inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
   };
   return chunked_invoke(wrapper, simd_bit_cast<std::uint32_t>(a), simd_bit_cast<std::uint32_t>(b), acc);
 }
-#else
-inline auto dpphps(auto unhandled, auto, auto); // Does nothing for other platforms to allow link-time detection.
 #endif
 
 /// @} x86_intrin
