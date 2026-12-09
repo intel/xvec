@@ -348,11 +348,6 @@ template<vec_of<std::int16_t> _Sh, vec_of<std::int32_t> _Acc>
 requires (_Sh::size() == 2 * _Acc::size())
 inline _Acc dpwssds(const _Sh& a, const _Sh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wssds>(a, b, acc); }
-#else
-inline auto dpbusd(auto unhandled, auto, auto);  // Does nothing for other platforms to allow link-time detection.
-inline auto dpbusds(auto unhandled, auto, auto);
-inline auto dpwssd(auto unhandled, auto, auto);
-inline auto dpwssds(auto unhandled, auto, auto);
 #endif
 
 #if defined(__AVX10_2__)
@@ -415,15 +410,6 @@ template<vec_of<std::uint16_t> _Uh, vec_of<std::uint32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size())
 inline _Acc dpwuuds(const _Uh& a, const _Uh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wuuds>(a, b, acc); }
-#else
-inline auto dpbssd(auto unhandled, auto, auto);
-inline auto dpbssds(auto unhandled, auto, auto);
-inline auto dpbuud(auto unhandled, auto, auto);
-inline auto dpbuuds(auto unhandled, auto, auto);
-inline auto dpwusd(auto unhandled, auto, auto);
-inline auto dpwusds(auto unhandled, auto, auto);
-inline auto dpwuud(auto unhandled, auto, auto);
-inline auto dpwuuds(auto unhandled, auto, auto);
 #endif
 
 /// @} x86_intrin
