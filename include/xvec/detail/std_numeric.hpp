@@ -19,7 +19,7 @@ namespace _XVEC_NAMESPACE::simd
 {
 /**
  * @defgroup cpp29_p2956 SIMD saturating arithmetic
- * @brief Saturating arithmetic and element conversion for integral vectors.
+ * @brief Saturating integer arithmetic and element conversion to integers.
  *
  * Proposed in P2956, "Add saturating library support to std::simd".
  *
@@ -67,14 +67,15 @@ template<vec_integral _Vp> constexpr _Vp saturating_mul(const _Vp& lhs, const _V
 template<vec_integral _Vp> constexpr _Vp saturating_div(const _Vp& lhs, const _Vp& rhs) noexcept
   { return _Vp([&](auto i) { return detail::saturating_div(lhs[i], rhs[i]); }); }
 
-/// @brief Compute a basic_vec where every element is converted to the new type, or
-/// if the value can't be represented then the largest or smallest value of that
-/// type is used instead, whichever is closer to the original value.
-/// @tparam _Up The target integral element type.
-/// @tparam _Vp The integral basic_vec type.
+/// @brief Convert each element to an integer, clamping to the destination range.
+/// Floating-point inputs truncate toward zero. NaN converts to zero at runtime
+/// and is not a constant expression.
+/// @tparam _Up The destination signed or unsigned integer type.
+/// @tparam _Vp A basic_vec of signed integers, unsigned integers, or floating-point values.
 /// @param v The basic_vec value to convert.
 /// @return A basic_vec value in which each element is the saturating cast of the respective input value.
-template<std::integral _Up, vec_integral _Vp>
+template<detail::fundamental_integer _Up, typename _Vp>
+  requires (vec_fundamental_integer<_Vp> || vec_floating_point<_Vp>)
 constexpr rebind_t<_Up, _Vp> saturating_cast(const _Vp& v) noexcept {
   if (std::is_constant_evaluated())
     return rebind_t<_Up, _Vp>([&](auto i) { return detail::saturating_cast<_Up>(v[i]); });
