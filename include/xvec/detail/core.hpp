@@ -69,13 +69,16 @@ template<typename _V> concept vec_integral =          vec_type<_V> && std::integ
 template<typename _V> concept vec_signed_integral =   vec_type<_V> && std::signed_integral<typename _V::value_type>;
 template<typename _V> concept vec_unsigned_integral = vec_type<_V> && std::unsigned_integral<typename _V::value_type>;
 
-template<typename _V> concept vec_fundamental_signed_integer =
-  vec_type<_V> && detail::fundamental_signed_integer<typename _V::value_type>;
-template<typename _V> concept vec_fundamental_unsigned_integer =
-  vec_type<_V> && detail::fundamental_unsigned_integer<typename _V::value_type>;
-template<typename _V> concept vec_fundamental_integer =
-  vec_fundamental_signed_integer<_V> || vec_fundamental_unsigned_integer<_V>;
+namespace detail {
+  template<typename _V> concept vec_fundamental_signed_integer =
+    vec_type<_V> && fundamental_signed_integer<typename _V::value_type>;
+  template<typename _V> concept vec_fundamental_unsigned_integer =
+    vec_type<_V> && fundamental_unsigned_integer<typename _V::value_type>;
+  template<typename _V> concept vec_fundamental_integer =
+    vec_fundamental_signed_integer<_V> || vec_fundamental_unsigned_integer<_V>;
+}
 
+template<typename _V> concept vec_unsigned_integer = detail::vec_fundamental_unsigned_integer<_V>;
 template<typename _V> concept vec_floating_point =    vec_type<_V> && detail::is_floating_point_v<typename _V::value_type>;
 template<typename _V> concept vec_complex =           vec_type<_V> && detail::complex_number<typename _V::value_type>;
 template<typename _V> concept vec_arithmetic =        vec_integral<_V> || vec_floating_point<_V>;
