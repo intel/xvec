@@ -860,8 +860,8 @@ scatter_to(x86_avx512_tag, const _Vp& values, _Range&& r,
   // Bind an extra pointer parameter to the scatter lambda
   auto impl = [=](auto v, auto i, auto m) { scatterImpl(v, i, ptr, m.to_ullong()); };
 
-  // Indexes are widened to at least 32 bits, but 64-bit indexes are used directly.
-  using _IW = std::conditional_t<(sizeof(_IdxT) >= 8), std::int64_t, std::int32_t>;
+  // Hardware indexes are signed; a full-range uint32_t needs a 64-bit index.
+  using _IW = std::conditional_t<(std::numeric_limits<_IdxT>::digits <= 31), std::int32_t, std::int64_t>;
   auto indexAsHW = vec<_IW, _Idx::size()>(indexes);
   // Use the largest chunk for which neither the values nor the indexes need more than one register.
   constexpr int chunk = std::min<int>(vec<_Tp>::size(), vec<_IW>::size());
