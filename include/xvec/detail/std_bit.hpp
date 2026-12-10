@@ -33,7 +33,7 @@ namespace detail {
  * @defgroup cpp29_p3793 C++29 proposal: Better shifting
  * @brief Negative counts reverse direction; overlong shifts produce zero or sign fill.
  *
- * @see https://wg21.link/P3793R1
+ * @see https://wg21.link/P3793
  * @{
  */
 
