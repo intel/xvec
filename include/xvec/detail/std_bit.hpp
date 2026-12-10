@@ -38,7 +38,7 @@ namespace detail {
  */
 
 /// @brief Shift each element left by its count, shifting right for negative counts.
-template<vec_fundamental_integer _V, vec_fundamental_integer _S>
+template<detail::vec_fundamental_integer _V, detail::vec_fundamental_integer _S>
   requires (_V::size() == _S::size() &&
             sizeof(typename _V::value_type) == sizeof(typename _S::value_type))
 constexpr _V shl(const _V& v, const _S& s) noexcept {
@@ -47,11 +47,11 @@ constexpr _V shl(const _V& v, const _S& s) noexcept {
 }
 
 /// @brief Shift every element left by a shared count.
-template<vec_fundamental_integer _V, detail::fundamental_integer _S>
+template<detail::vec_fundamental_integer _V, detail::fundamental_integer _S>
 constexpr _V shl(const _V& v, _S s) noexcept {return shl(v, detail::broadcast_shift_count<_V>(s)); }
 
 /// @brief Shift each element right by its count, shifting left for negative counts.
-template<vec_fundamental_integer _V, vec_fundamental_integer _S>
+template<detail::vec_fundamental_integer _V, detail::vec_fundamental_integer _S>
   requires (_V::size() == _S::size() &&
             sizeof(typename _V::value_type) == sizeof(typename _S::value_type))
 constexpr _V shr(const _V& v, const _S& s) noexcept {
@@ -60,7 +60,7 @@ constexpr _V shr(const _V& v, const _S& s) noexcept {
 }
 
 /// @brief Shift every element right by a shared count.
-template<vec_fundamental_integer _V, detail::fundamental_integer _S>
+template<detail::vec_fundamental_integer _V, detail::fundamental_integer _S>
 constexpr _V shr(const _V& v, _S s) noexcept { return shr(v, detail::broadcast_shift_count<_V>(s)); }
 
 /// @} cpp29_p3793
