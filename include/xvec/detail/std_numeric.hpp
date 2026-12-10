@@ -11,6 +11,7 @@
 #include <concepts>
 #include <type_traits>
 
+#include <xvec/detail/compat.hpp>
 #include <xvec/detail/config.hpp>
 #include <xvec/detail/utilities.hpp>
 

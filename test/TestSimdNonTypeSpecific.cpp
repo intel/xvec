@@ -392,6 +392,14 @@ void TestConcepts()
   static_assert(!xvec::simd::vec_unsigned_integer<scmplx>);
   static_assert(!xvec::simd::vec_unsigned_integer<scolours>);
 
+  static_assert(xvec::simd::detail::vec_fundamental_signed_integer<sint>);
+  static_assert(!xvec::simd::detail::vec_fundamental_signed_integer<suint>);
+  static_assert(!xvec::simd::detail::vec_fundamental_unsigned_integer<sint>);
+  static_assert(xvec::simd::detail::vec_fundamental_unsigned_integer<suint>);
+  static_assert(xvec::simd::detail::vec_fundamental_integer<sint>);
+  static_assert(xvec::simd::detail::vec_fundamental_integer<suint>);
+  static_assert(!xvec::simd::detail::vec_fundamental_integer<vec<char>>);
+
   // Arithmetic
   static_assert(xvec::simd::vec_arithmetic<sf>);
   static_assert(xvec::simd::vec_arithmetic<shf>);
