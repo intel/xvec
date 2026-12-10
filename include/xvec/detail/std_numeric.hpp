@@ -75,7 +75,7 @@ template<vec_integral _Vp> constexpr _Vp saturating_div(const _Vp& lhs, const _V
 /// @param v The basic_vec value to convert.
 /// @return A basic_vec value in which each element is the saturating cast of the respective input value.
 template<detail::fundamental_integer _Up, typename _Vp>
-  requires (vec_fundamental_integer<_Vp> || vec_floating_point<_Vp>)
+  requires (detail::vec_fundamental_integer<_Vp> || vec_floating_point<_Vp>)
 constexpr rebind_t<_Up, _Vp> saturating_cast(const _Vp& v) noexcept {
   if (std::is_constant_evaluated())
     return rebind_t<_Up, _Vp>([&](auto i) { return detail::saturating_cast<_Up>(v[i]); });
