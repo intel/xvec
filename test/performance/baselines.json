@@ -385,6 +385,60 @@
   "avxsnc": 18,
   "sse": 15
  },
+ "saturating_cast_f32_i32": {
+  "avx": 22,
+  "avx10": 13,
+  "avx2": 22,
+  "avx512": 26,
+  "avxglc": 39,
+  "avxsnc": 26,
+  "sse": 25
+ },
+ "saturating_cast_f32_u8": {
+  "avx": 19,
+  "avx10": 12,
+  "avx2": 21,
+  "avx512": 14,
+  "avxglc": 16,
+  "avxsnc": 14,
+  "sse": 18
+ },
+ "saturating_cast_f64_i16": {
+  "avx": 24,
+  "avx10": 14,
+  "avx2": 26,
+  "avx512": 29,
+  "avxglc": 45,
+  "avxsnc": 29,
+  "sse": 30
+ },
+ "saturating_cast_f64_i32": {
+  "avx": 23,
+  "avx10": 10,
+  "avx2": 25,
+  "avx512": 26,
+  "avxglc": 42,
+  "avxsnc": 26,
+  "sse": 26
+ },
+ "saturating_cast_f64_i64": {
+  "avx": 30,
+  "avx10": 10,
+  "avx2": 33,
+  "avx512": 26,
+  "avxglc": 39,
+  "avxsnc": 26,
+  "sse": 29
+ },
+ "saturating_cast_f64_i8": {
+  "avx": 28,
+  "avx10": 14,
+  "avx2": 30,
+  "avx512": 29,
+  "avxglc": 45,
+  "avxsnc": 29,
+  "sse": 33
+ },
  "saturating_cast_u32_u8": {
   "avx": 12,
   "avx10": 7,

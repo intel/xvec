@@ -35,19 +35,9 @@ namespace _XVEC_NAMESPACE::simd::detail {
 
 namespace _XVEC_NAMESPACE::simd::detail {
 
-template<class T>
-concept saturation_integer =
-  std::integral<T> &&
-  !std::same_as<std::remove_cv_t<T>, bool> &&
-  !std::same_as<std::remove_cv_t<T>, char> &&
-  !std::same_as<std::remove_cv_t<T>, wchar_t> &&
-  !std::same_as<std::remove_cv_t<T>, char8_t> &&
-  !std::same_as<std::remove_cv_t<T>, char16_t> &&
-  !std::same_as<std::remove_cv_t<T>, char32_t>;
-
 /// Convert an integer to another integer type, clamping values outside the
 /// destination type's representable range.
-template<saturation_integer To, saturation_integer From>
+template<fundamental_integer To, fundamental_integer From>
 [[nodiscard]] constexpr To saturating_cast(From value) noexcept
 {
   if (std::in_range<To>(value))
@@ -64,8 +54,29 @@ template<saturation_integer To, saturation_integer From>
   return std::numeric_limits<To>::max();
 }
 
+/// Truncate toward zero, saturating at the integer endpoints (P4355R1).
+template<fundamental_integer To, typename From>
+  requires (std::same_as<From, std::remove_cv_t<From>> && is_floating_point_v<From>)
+[[nodiscard]] constexpr To saturating_cast(From value) noexcept
+{
+  using limits = std::numeric_limits<To>;
+  if (__builtin_isnan(value)) {
+    // Converting NaN to an integer is not a constant expression.
+    return std::is_constant_evaluated() ? static_cast<To>(value) : To(0);
+  }
+
+  // Both bounds are exact powers of two (or zero). Form the exclusive upper
+  // bound in at least double precision: it need not fit in To or even From.
+  constexpr double upper = 2.0 * static_cast<double>(limits::max() / 2 + 1);
+  if (value >= upper)
+    return limits::max();
+  if (value <= static_cast<double>(limits::lowest()))
+    return limits::lowest();
+  return static_cast<To>(value);
+}
+
 /// Add two integers, clamping an unrepresentable mathematical result.
-template<saturation_integer T>
+template<fundamental_integer T>
 [[nodiscard]] constexpr T saturating_add(T lhs, T rhs) noexcept
 {
   T result{};
@@ -87,7 +98,7 @@ template<saturation_integer T>
 }
 
 /// Subtract two integers, clamping an unrepresentable mathematical result.
-template<saturation_integer T>
+template<fundamental_integer T>
 [[nodiscard]] constexpr T saturating_sub(T lhs, T rhs) noexcept
 {
   T result{};
@@ -111,7 +122,7 @@ template<saturation_integer T>
 }
 
 /// Multiply two integers, clamping an unrepresentable mathematical result.
-template<saturation_integer T>
+template<fundamental_integer T>
 [[nodiscard]] constexpr T saturating_mul(T lhs, T rhs) noexcept
 {
   T result{};
@@ -135,7 +146,7 @@ template<saturation_integer T>
 }
 
 /// Divide two integers, clamping an unrepresentable mathematical result.
-template<saturation_integer T>
+template<fundamental_integer T>
 [[nodiscard]] constexpr T saturating_div(T lhs, T rhs) noexcept
 {
   if constexpr (std::signed_integral<T>) {
