@@ -35,6 +35,60 @@
   "avxsnc": 15,
   "sse": 19
  },
+ "cat_mask_u8_2x": {
+  "avx": 5,
+  "avx10": 4,
+  "avx2": 5,
+  "avx512": 4,
+  "avxglc": 4,
+  "avxsnc": 4,
+  "sse": 5
+ },
+ "cat_mask_u8_mixed_sizes": {
+  "avx": 28,
+  "avx10": 9,
+  "avx2": 29,
+  "avx512": 6,
+  "avxglc": 9,
+  "avxsnc": 6,
+  "sse": 37
+ },
+ "cat_u8_2x": {
+  "avx": 5,
+  "avx10": 15,
+  "avx2": 5,
+  "avx512": 5,
+  "avxglc": 15,
+  "avxsnc": 4,
+  "sse": 5
+ },
+ "cat_u8_mixed_sizes": {
+  "avx": 28,
+  "avx10": 30,
+  "avx2": 29,
+  "avx512": 23,
+  "avxglc": 30,
+  "avxsnc": 16,
+  "sse": 37
+ },
+ "chunked_invoke_u8_2x": {
+  "avx": 22,
+  "avx10": 37,
+  "avx2": 18,
+  "avx512": 16,
+  "avxglc": 27,
+  "avxsnc": 15,
+  "sse": 14
+ },
+ "chunked_invoke_u8_2x_tail": {
+  "avx": 23,
+  "avx10": 39,
+  "avx2": 19,
+  "avx512": 18,
+  "avxglc": 30,
+  "avxsnc": 17,
+  "sse": 16
+ },
  "compress_complex_f64": {
   "avx": null,
   "avx2": null,
@@ -240,6 +294,24 @@
   "avxglc": 33,
   "avxsnc": 26,
   "sse": 10
+ },
+ "isnan_f32_64": {
+  "avx": 85,
+  "avx10": 37,
+  "avx2": 61,
+  "avx512": 27,
+  "avxglc": 26,
+  "avxsnc": 27,
+  "sse": 149
+ },
+ "isnan_f32_65": {
+  "avx": 86,
+  "avx10": 37,
+  "avx2": 68,
+  "avx512": 27,
+  "avxglc": 26,
+  "avxsnc": 27,
+  "sse": 167
  },
  "load_masked_u32": {
   "avx": 17,
