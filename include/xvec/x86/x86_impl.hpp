@@ -1778,10 +1778,9 @@ inline _Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 }
 
 /// 8-bit inputs are widened to 16 bits, which represents every value and product exactly.
-template<vec_type _Lhs, vec_type _Rhs, std::integral _Scalar>
+template<vec_integral _Lhs, vec_integral _Rhs, std::integral _Scalar>
 requires (dot_operands<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
-          std::integral<typename _Lhs::value_type> && sizeof(typename _Lhs::value_type) == 1 &&
-          std::integral<typename _Rhs::value_type> && sizeof(typename _Rhs::value_type) == 1)
+          sizeof(typename _Lhs::value_type) == 1 && sizeof(typename _Rhs::value_type) == 1)
 inline _Scalar dot(x86_sse_tag tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
   { return dot(tag, rebind_cast<std::int16_t>(lhs), rebind_cast<std::int16_t>(rhs), init); }
 
@@ -1800,7 +1799,7 @@ inline float dot(x86_avx10_tag, const _Vp& lhs, const _Vp& rhs, _Scalar init)
   // once (e.g., matrix multiply, AI transformers, etc.) the higher-throughput
   // variant is likely more useful.
   vec<float, numHalves / 2> acc(0.0f);
-  chunked_invoke<numHalves>([&](auto x, auto y) {
+  chunked_invoke([&](auto x, auto y) {
     acc = x86::dpphps(grow<numHalves>(x), grow<numHalves>(y), acc);
   }, lhs, rhs);
 
@@ -1808,6 +1807,57 @@ inline float dot(x86_avx10_tag, const _Vp& lhs, const _Vp& rhs, _Scalar init)
   return init + reduce(acc);
 }
 #endif // __AVX10_2__
+
+#if (defined(__AVX512VNNI__) && defined(__AVX512VL__)) || defined(__AVX10_2__)
+using vnni_op = x86::detail_vnni::op;
+
+template<typename _L, typename _R>
+inline constexpr vnni_op vnni_dot_instruction = vnni_op::none;
+
+#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
+template<> inline constexpr vnni_op vnni_dot_instruction<std::uint8_t, std::int8_t> = vnni_op::busd;
+template<> inline constexpr vnni_op vnni_dot_instruction<std::int8_t, std::uint8_t> = vnni_op::busd;
+template<> inline constexpr vnni_op vnni_dot_instruction<std::int16_t, std::int16_t> = vnni_op::wssd;
+#endif
+
+#if defined(__AVX10_2__)
+template<> inline constexpr vnni_op vnni_dot_instruction<std::int8_t, std::int8_t> = vnni_op::bssd;
+template<> inline constexpr vnni_op vnni_dot_instruction<std::uint8_t, std::uint8_t> = vnni_op::buud;
+template<> inline constexpr vnni_op vnni_dot_instruction<std::uint16_t, std::int16_t> = vnni_op::wusd;
+template<> inline constexpr vnni_op vnni_dot_instruction<std::int16_t, std::uint16_t> = vnni_op::wusd;
+template<> inline constexpr vnni_op vnni_dot_instruction<std::uint16_t, std::uint16_t> = vnni_op::wuud;
+#endif
+
+// Map character types such as plain char to their explicitly signed or unsigned
+// counterparts for opcode lookup in the variables above. The fixed-width
+// integer types stay unchanged.
+template<vec_integral _Lhs, vec_integral _Rhs>
+inline constexpr vnni_op vnni_dot_operation =
+    vnni_dot_instruction<x86::detail_vnni::canonical_vnni_element_t<typename _Lhs::value_type>,
+                         x86::detail_vnni::canonical_vnni_element_t<typename _Rhs::value_type>>;
+
+template<vec_integral _Lhs, vec_integral _Rhs, std::integral _Scalar>
+requires (dot_operands<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
+          !vec_of<_Lhs, bool> && !vec_of<_Rhs, bool> &&
+          vnni_dot_operation<_Lhs, _Rhs> != vnni_op::none)
+inline _Scalar dot(x86_avx512_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+{
+  using _Elem = typename _Lhs::value_type;
+  using _Word = std::conditional_t<std::is_unsigned_v<_Elem> && std::is_unsigned_v<typename _Rhs::value_type>,
+                                   std::uint32_t, std::int32_t>;
+  constexpr int numElems = register_size<_Elem, _Lhs::size()>;
+  constexpr int perAcc = sizeof(_Word) / sizeof(_Elem);
+  vec<_Word, numElems / perAcc> acc(_Word{0});
+  constexpr auto vnni_op = vnni_dot_operation<_Lhs, _Rhs>;
+
+  chunked_invoke([&](auto x, auto y) {
+    acc = x86::detail_vnni::vnni_impl<vnni_op>(grow<numElems>(x), grow<numElems>(y), acc);
+  }, lhs, rhs);
+
+  // Reduce in unsigned arithmetic so overflow wraps before the final conversion.
+  return static_cast<_Scalar>(static_cast<std::uint32_t>(init) + reduce(simd_bit_cast<std::uint32_t>(acc)));
+}
+#endif
 
 } // End of detail namespace
 
