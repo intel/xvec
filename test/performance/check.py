@@ -4,8 +4,7 @@
 
 """Compare the llvm-mca cycle count of each scenario's kernel against stored limits.
 
-The analysed assembly is written to build-performance/<scenario>.<target>.s,
-and the full llvm-mca report to <scenario>.<target>.mca.txt.
+The analysed assembly and llvm-mca reports are written under build-performance/.
 Run with --help for usage.
 """
 import argparse
@@ -15,11 +14,9 @@ import re
 import shlex
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BASELINES = HERE / "baselines.json"
 ASM_DIR = HERE.parents[1] / "build-performance"  # kernels to review; git-ignored
 
 # name: (-march, llvm-mca cpu, extra defines)
@@ -54,13 +51,13 @@ def run(*cmd):
     return result.stdout
 
 
-def model(source, target, march, cpu, defines):
+def model(source, target, march, cpu, defines, cxx, clang, asm_dir):
     """Return the modeled cycles for one execution of the kernel, or None if it contains a call or branch."""
-    cxx = shlex.split(os.environ.get("CXX", "clang++"))
     flags = shlex.split(os.environ.get("CXXFLAGS", ""))
     name = "xvec_" + source.stem
     asm = run(
-        *cxx, "--target=x86_64-pc-linux-gnu", "-std=c++20", "-O3", "-Wno-psabi", "-Wno-return-type-c-linkage",
+        *cxx, *(["--target=x86_64-pc-linux-gnu", "-Wno-return-type-c-linkage"] if clang else []),
+        "-std=c++20", "-O3", "-Wno-psabi",
         "-march=" + march, *("-D" + d for d in defines), *flags,
         "-I", str(HERE.parents[1] / "include"), "-S", str(source), "-o", "-",
     )
@@ -72,30 +69,25 @@ def model(source, target, march, cpu, defines):
         line.split("#")[0] for line in body.splitlines()
         if not line.strip().startswith((".", "ret", "#")) and not line.strip().endswith(":")
     )
-    ASM_DIR.mkdir(exist_ok=True)
-    (ASM_DIR / f"{source.stem}.{target}.s").write_text(kernel + "\n")
+    asm_dir.mkdir(parents=True, exist_ok=True)
+    asm_file = asm_dir / f"{source.stem}.{target}.s"
+    asm_file.write_text(kernel + "\n")
+    report_file = asm_file.with_suffix(".mca.txt")
+    report_file.unlink(missing_ok=True)
     if re.search(r"^\s*(call|j)[a-z]*\b", kernel, re.M):
         return None  # a call or branch makes the straight-line cycle model meaningless
     if not kernel.strip():
         return 0  # nothing to execute; llvm-mca rejects empty input
-    with tempfile.NamedTemporaryFile("w", suffix=".s") as f:
-        f.write(kernel)
-        f.flush()
-        mca = [
-            llvm_mca(cxx),
-            "-mtriple=x86_64-pc-linux-gnu", "-mcpu=" + cpu, "-iterations=1",
-        ]
-        report = run(*mca, "-json", f.name)
-        (ASM_DIR / f"{source.stem}.{target}.mca.txt").write_text(
-            run(*mca, "-instruction-info", "-resource-pressure", f.name)
-        )
+    mca = [llvm_mca(cxx), "-mtriple=x86_64-pc-linux-gnu", "-mcpu=" + cpu, "-iterations=1"]
+    report = run(*mca, "-json", str(asm_file))
+    report_file.write_text(run(*mca, "-instruction-info", "-resource-pressure", str(asm_file)))
     summary = json.loads(report)["CodeRegions"][0]["SummaryView"]
     return summary["TotalCycles"]
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Compare the llvm-mca cycle count of each scenario against baselines.json.",
+        description="Compare each scenario's llvm-mca cycle count against compiler-specific baselines.",
         epilog="Environment: CXX (default clang++), CXXFLAGS, LLVM_MCA (default: derived from CXX).",
     )
     parser.add_argument("scenarios", nargs="*", metavar="SCENARIO",
@@ -111,12 +103,22 @@ def main():
     if len(sources) != (len(set(args.scenarios)) or len(sources)):
         parser.error("unknown scenario name")
 
-    baselines = json.loads(BASELINES.read_text()) if BASELINES.exists() else {}
+    cxx = shlex.split(os.environ.get("CXX", "clang++"))
+    try:
+        macros = run(*cxx, "-dM", "-E", "-x", "c++", os.devnull)
+    except RuntimeError as error:
+        parser.exit(1, f"{error}\n")
+    clang = "#define __clang__ " in macros
+    if not clang and "#define __GNUC__ " not in macros:
+        parser.error("expected a GCC or Clang compiler in CXX")
+    baseline_file = HERE / ("baselines.json" if clang else "baselines-gcc.json")
+    asm_dir = ASM_DIR if clang else ASM_DIR / "gcc"
+    baselines = json.loads(baseline_file.read_text()) if baseline_file.exists() else {}
     failed = False
     for source in sources:
         for target, (march, cpu, defines) in TARGETS.items():
             try:
-                actual = model(source, target, march, cpu, defines)
+                actual = model(source, target, march, cpu, defines, cxx, clang, asm_dir)
             except RuntimeError as error:
                 failed = True
                 print(f"FAIL {source.stem} {target}: {error}")
@@ -143,7 +145,7 @@ def main():
                 failed |= bad
                 print(f"{'FAIL' if bad else 'ok  '} {name}: {actual} cycles, limit {limit}")
     if args.update:
-        BASELINES.write_text(json.dumps(baselines, indent=1, sort_keys=True) + "\n")
+        baseline_file.write_text(json.dumps(baselines, indent=1, sort_keys=True) + "\n")
     return 1 if failed else 0
 
 
