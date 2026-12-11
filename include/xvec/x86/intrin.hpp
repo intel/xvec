@@ -149,6 +149,41 @@ inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 }
 #endif
 
+/// Multiply signed 16-bit elements and add adjacent pairs of the 32-bit products, using the
+/// PMADDWD instruction. Each result element is `a[2*i] * b[2*i] + a[2*i+1] * b[2*i+1]`.
+/// The sum wraps on overflow, which can only happen when all four inputs are -32768.
+/// Any number of elements is supported, and the instruction is called as many times as needed.
+/// @tparam _Sh The signed 16-bit input vector type, with an even number of elements.
+/// @param a The first inputs.
+/// @param b The second inputs.
+/// @return One 32-bit result element per pair of input elements.
+template<vec_of<std::int16_t> _Sh>
+requires (_Sh::size() % 2 == 0)
+inline vec<std::int32_t, _Sh::size() / 2> pmaddwd(const _Sh& a, const _Sh& b)
+{
+  // AVX has no 256-bit integer instructions, so it is limited to 128-bit registers.
+  constexpr int chunk = detail::hasAvx2 ? detail::max_native_size<std::int16_t> : 8;
+  return chunked_invoke<chunk>([](auto x, auto y) {
+    constexpr int numAccs = decltype(x)::size() / 2;
+    constexpr int width = detail::register_size<std::int32_t, numAccs>;
+    using _Res = vec<std::int32_t, numAccs>;
+    const auto xr = grow<2 * width>(x).to_register();
+    const auto yr = grow<2 * width>(y).to_register();
+    if constexpr (numAccs <= 4)
+      return _Res(_mm_madd_epi16(xr, yr));
+#if defined(__AVX2__)
+    else if constexpr (numAccs <= 8)
+      return _Res(_mm256_madd_epi16(xr, yr));
+#endif
+#if defined(__AVX512BW__)
+    else if constexpr (numAccs <= 16)
+      return _Res(_mm512_madd_epi16(xr, yr));
+#endif
+    else
+      static_assert(detail::dependent_false<decltype(x)>, "Unsupported register width");
+  }, a, b);
+}
+
 /// @} x86_intrin
 
 } // End of simd::x86 namespace
