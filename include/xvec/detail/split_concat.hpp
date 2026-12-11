@@ -57,31 +57,43 @@ constexpr auto splitNHelper(const _Sp& v)
   }
 }
 
-/// Utility function to help concatenate several masks into a single larger mask.
-/// @tparam _Begin The position at which the first mask will be inserted into the output
-/// @tparam _Result The type of the output container
-/// @tparam _Sp The type of the head element to be inserted
-/// @param container The container that will hold the concatenated elements
-/// @param head The next mask to insert
-/// @param tail The remaining mask values to insert.
-/// @return A new copy of the output container with all the smaller masks concatenated together.
-/// @internal
-template<simd_size_type _Begin, typename _Result, typename _Sp>
-constexpr _Result concatHelper(const _Result& container, const _Sp& head, const vec_or_mask_type auto&... tail)
-{
-  _Result r;
-  // Insert, permute, etc. don't work fully in constexpr contexts because they rely on compiler intrinsics
-  // or implementation-specific details that are unavailable during constant evaluation. Therefore, we use
-  // a fallback approach here to ensure compatibility with constexpr.
-  if (std::is_constant_evaluated())
-    r = _Result([=](auto i) { if (i >= _Begin && i < (_Begin + _Sp::size())) return head[i - _Begin]; else return container[i]; });
-  else
-    r = insert<_Begin>(container, head);
+template<vec_or_mask_type _First, vec_or_mask_type... _Parts>
+using concat_result_t = resize_t<(_First::size() + ... + _Parts::size()), _First>;
 
-  if constexpr (sizeof...(tail) == 0)
-    return r;
-  else
-    return concatHelper<_Begin + _Sp::size>(r, tail...);
+template<vec_or_mask_type _Part>
+constexpr auto concatConstexpr(const _Part& part)
+{
+  return resize_t<_Part::size(), _Part>(part);
+}
+
+template<vec_or_mask_type _First, vec_or_mask_type _Second, typename... _Tail>
+constexpr auto concatConstexpr(const _First& first, const _Second& second, const _Tail&... tail)
+{
+  using _Joined = resize_t<_First::size() + _Second::size(), _First>;
+  const _Joined joined([&](auto i) {
+    if constexpr (i < _First::size()) return first[i];
+    else return second[i - _First::size()];
+  });
+  return concatConstexpr(joined, tail...);
+}
+
+template<typename _Result, std::size_t _ElementBytes, typename... _Parts>
+[[gnu::always_inline]] inline _Result concatStorage(const _Parts&... parts)
+{
+  // Both full-vector masks and vectors wrap a single builtin vector.
+  static_assert(std::is_standard_layout_v<_Result> && std::is_trivially_copyable_v<_Result> &&
+                sizeof(_Result) == sizeof(typename _Result::builtin_type));
+  _Result out{};
+  auto* dst = reinterpret_cast<std::byte*>(&out);
+  auto append = [&]<typename _Part>(const _Part& part) {
+    // A non-power-of-two input can have trailing storage padding. Do not copy it.
+    constexpr auto bytes = _Part::size() * _ElementBytes;
+    const auto src = part.to_builtin();
+    __builtin_memcpy(dst, &src, bytes);
+    dst += bytes;
+  };
+  (append(parts), ...);
+  return out;
 }
 
 }
@@ -137,35 +149,49 @@ constexpr auto chunk(const basic_mask<simd_mask_element_size_v<_M>, _Abi>& m) no
 /// @brief Concatenate several smaller mask values with the same element size
 /// into a single large mask value.
 /// @tparam _Bytes The element size represented by each mask
-/// @tparam _Abis Multiple parameter ABIs which specify the size of each incoming mask
-/// @param masks Multiple masks to concatenate together
+/// @tparam _Abi The ABI of the first mask.
+/// @tparam _Abis The ABIs of the remaining masks.
+/// @param first The first mask.
+/// @param masks The remaining masks to append in order.
 /// @return A mask containing all incoming mask elements in argument order.
-template<std::size_t _Bytes, typename... _Abis>
-constexpr auto cat(const basic_mask<_Bytes, _Abis>&... masks) noexcept
+template<std::size_t _Bytes, typename _Abi, typename... _Abis>
+[[gnu::always_inline]] constexpr auto cat(const basic_mask<_Bytes, _Abi>& first, const basic_mask<_Bytes, _Abis>&... masks) noexcept
+  -> detail::concat_result_t<basic_mask<_Bytes, _Abi>, basic_mask<_Bytes, _Abis>...>
 {
-  // Determine how big to make the container to store the concatenated vec or masks, and then insert each
-  // piece in turn.
-  constexpr auto totalNumElements = (... + basic_mask<_Bytes, _Abis>::size());
-  using ResultMask = basic_mask<_Bytes, simd_fixed_size_abi<totalNumElements>>;
-  return ResultMask(detail::concatHelper<0>(ResultMask(), masks...));
+  if (std::is_constant_evaluated())
+    return detail::concatConstexpr(first, masks...);
+  using ResultMask = detail::concat_result_t<basic_mask<_Bytes, _Abi>, basic_mask<_Bytes, _Abis>...>;
+  if constexpr (has_compact_mask<target_tag>)
+  {
+    using _Bits = typename ResultMask::builtin_type;
+    _Bits bits(first.to_builtin());
+    [[maybe_unused]] simd_size_type offset = first.size();
+    ((bits |= _Bits(masks.to_builtin()) << offset, offset += masks.size()), ...);
+    return ResultMask::from_builtin(bits);
+  }
+  else
+    return detail::concatStorage<ResultMask, _Bytes>(first, masks...);
 }
 
 /// @brief Concatenate several smaller vec values with the same element type into
 /// a single large value.
 /// The result is the same size as the concatenation of the incoming containers.
-/// @tparam _Tp The element type of the vec
-/// @tparam _Abis Multiple parameter ABIs which specify the size of each incoming vec.
-/// @param vecs Multiple vec values to concatenate together.
+/// @tparam _Tp The element type shared by all input vectors.
+/// @tparam _Abi The ABI of the first vector.
+/// @tparam _Abis The ABIs of the remaining vectors.
+/// @param first The first vector.
+/// @param vecs The remaining vectors to append in order.
 /// @return A single vec which is the same size as all the incoming
 /// vec values put together, and in which their respective elements are
 /// concatenated together.
-template<typename _Tp, typename... _Abis>
-constexpr auto cat(const basic_vec<_Tp, _Abis>&... vecs) noexcept
+template<typename _Tp, typename _Abi, typename... _Abis>
+[[gnu::always_inline]] constexpr auto cat(const basic_vec<_Tp, _Abi>& first, const basic_vec<_Tp, _Abis>&... vecs) noexcept
+  -> detail::concat_result_t<basic_vec<_Tp, _Abi>, basic_vec<_Tp, _Abis>...>
 {
-  // Determine how big to make the container to store the concatenated simds, and then insert each
-  // piece in turn.
-  constexpr simd_size_type _resultSize = (... + basic_vec<_Tp, _Abis>::size());
-  return detail::concatHelper<0>(vec<_Tp, _resultSize>(), vecs...);
+  if (std::is_constant_evaluated())
+    return detail::concatConstexpr(first, vecs...);
+  using _Result = detail::concat_result_t<basic_vec<_Tp, _Abi>, basic_vec<_Tp, _Abis>...>;
+  return detail::concatStorage<_Result, sizeof(typename _Result::traits::element_container_type)>(first, vecs...);
 }
 
 /// @} cpp26_creation
