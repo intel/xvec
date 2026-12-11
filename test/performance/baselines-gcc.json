@@ -56,9 +56,9 @@
  "cat_u8_2x": {
   "avx": 21,
   "avx10": 32,
-  "avx2": 18,
+  "avx2": 5,
   "avx512": 27,
-  "avxglc": 31,
+  "avxglc": 15,
   "avxsnc": 21,
   "sse": 16
  },
@@ -70,6 +70,15 @@
   "avxglc": null,
   "avxsnc": null,
   "sse": 48
+ },
+ "cat_u8_mixed_sum": {
+  "avx": 32,
+  "avx10": 27,
+  "avx2": 27,
+  "avx512": 18,
+  "avxglc": 27,
+  "avxsnc": 17,
+  "sse": 47
  },
  "chunked_invoke_u8_2x": {
   "avx": 23,
