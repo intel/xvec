@@ -69,6 +69,11 @@ inline constexpr bool hasSse = std::derived_from<target_tag, x86_sse_tag>;
 inline constexpr bool hasAvx = std::derived_from<target_tag, x86_avx_tag>;
 inline constexpr bool hasAvx2 = std::derived_from<target_tag, x86_avx2_tag>;
 inline constexpr bool hasAvx512 = std::derived_from<target_tag, x86_avx512_tag>;
+#if defined(__AVX512VBMI__)
+inline constexpr bool hasAvx512Vbmi = true;
+#else
+inline constexpr bool hasAvx512Vbmi = false;
+#endif
 inline constexpr bool hasAvxFp16 = std::derived_from<target_tag, x86_avxspr_tag>;
 
 /// Compile time constant indicating how many bytes are available in the largest register on the current target.
