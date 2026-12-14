@@ -67,8 +67,8 @@ constexpr auto permute_large_elements(const basic_vec<_Tp, _AbiT>& values, const
 
 
 /// When the table of values to permute contains 16 byte values or fewer, then
-/// the shufb can be used instead. For small indexes sizes it can be used
-/// directly, and for larger index sizes the vlaues can be replicated into every
+/// the shufb can be used instead. For small index sizes it can be used
+/// directly, and for larger index sizes the values can be replicated into every
 /// 128-bit lane. The extra broadcast costs a little bit, but for machines which
 /// don't have their own byte indexing this is still faster than any
 /// alternative. Once byte indexing in VBMI is available the small table is only
