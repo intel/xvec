@@ -245,10 +245,10 @@ inline auto permute_x86_register(x86_avx512_tag, const basic_vec<_Tp, _AbiT>& v,
 // Break a large set of values down into smaller groups which are permuted and
 // combined. This acts recursively, repeatedly calling back into the permute to
 // handle ever smaller pieces.
-template<std::unsigned_integral _Tp, typename _AbiT, vec_integral _Ip>
-inline auto permute_recurse(const basic_vec<_Tp, _AbiT>& values, const _Ip& indexes)
+template<vec_unsigned_integral _Vp, vec_integral _Ip>
+inline auto permute_recurse(const _Vp& values, const _Ip& indexes)
 {
-  constexpr auto nextPowerOf2 = std::bit_ceil(unsigned(basic_vec<_Tp, _AbiT>::size));
+  constexpr auto nextPowerOf2 = std::bit_ceil(unsigned(_Vp::size()));
   constexpr auto halfSize = nextPowerOf2 / 2;
 
   // Split into two pieces, one a power-of-2, and the other the remainder.
@@ -271,17 +271,17 @@ inline auto permute_recurse(const basic_vec<_Tp, _AbiT>& values, const _Ip& inde
 /// instruction, recursively breaking down large permutes into combinations of
 /// smaller permutes, or transforming the permute into a permute of a different
 /// element type to fit.
-template<typename _Tp, typename _AbiTp, std::integral _Ip, typename _AbiIp, std::derived_from<x86_avx2_tag> VENDOR>
-constexpr basic_vec<_Tp, _AbiIp>
-permute(VENDOR tag, const basic_vec<_Tp, _AbiTp>& v, const basic_vec<_Ip, _AbiIp>& indexes)
+template<vec_type _Vp, vec_integral _Ip, std::derived_from<x86_avx2_tag> VENDOR>
+constexpr basic_vec<typename _Vp::value_type, typename _Ip::abi_type>
+permute(VENDOR tag, const _Vp& v, const _Ip& indexes)
 {
+  using _Tp = typename _Vp::value_type;
+  using _Index = typename _Ip::value_type;
   using _C = container_for_type<_Tp>;
   auto vc = simd_bit_cast<_C>(v);
 
   // Find the best match to do the permute.
-  if constexpr (sizeof(_Tp) == 1 && sizeof(_Ip) == 1 &&
-                basic_vec<_Tp, _AbiTp>::size <= 16 &&
-                basic_vec<_Ip, _AbiIp>::size <= 16)
+  if constexpr (sizeof(_Tp) == 1 && sizeof(_Index) == 1 && _Vp::size() <= 16 && _Ip::size() <= 16)
     // Special case - both source and index fit into one lane, so use an in-lane byte shuffle.
     return permute_byte_shuffle(v, indexes);
   else if constexpr (sizeof(_Tp) > 8)
@@ -295,7 +295,7 @@ permute(VENDOR tag, const basic_vec<_Tp, _AbiTp>& v, const basic_vec<_Ip, _AbiIp
     const auto resizeBack = rebind_cast<_C>(r);
     return simd_bit_cast<_Tp>(resizeBack);
   }
-  else if constexpr (sizeof(_Tp) != sizeof(_Ip))
+  else if constexpr (sizeof(_Tp) != sizeof(_Index))
     // Intel AVX ISAs have elements of the same size, so any mismatches of value and index must make the index size match.
     return permute(v, rebind_cast<container_for_type<_Tp>>(indexes));
   else if constexpr (requires {permute_x86_register(tag, vc, indexes); })
@@ -303,6 +303,15 @@ permute(VENDOR tag, const basic_vec<_Tp, _AbiTp>& v, const basic_vec<_Ip, _AbiIp
     // This must be done after the special cases (e.g., small elements on Intel AVX2)
     // are handled as it assumes that index and value are the same size.
      return simd_bit_cast<_Tp>(permute_x86_register(tag, vc, indexes));
+  else if constexpr (std::same_as<VENDOR, x86_avx2_tag> && _Ip::size() > vec<_Index>::size())
+  {
+    // With all indexes at once, GCC on AVX2 spills the multi-register results
+    // from the two source halves before blending them. Splitting the indexes
+    // first keeps each partial result within one register until the blend.
+    return chunked_invoke([&](const auto& idx) {
+      return simd_bit_cast<_Tp>(permute_recurse(vc, idx));
+    }, indexes);
+  }
   else
   {
     // Run out of options. Recursively break the problem down into smaller pieces which *can* be solved.
@@ -316,23 +325,24 @@ permute(VENDOR tag, const basic_vec<_Tp, _AbiTp>& v, const basic_vec<_Ip, _AbiIp
 // :TODO: Special cases, like if the mask is less than 64-bits and the indexes
 // has less than 128, and byte level permute is available (__AVX512VBMI2__),
 // it will be a single instruction. Or it could use shuffle_epi8, and so on.
-template<std::size_t _BytesTp, typename _AbiTp, typename _Ip, typename _AbiIp>
-constexpr basic_mask<_BytesTp, _AbiIp>
-permute(x86_avx512_tag, const basic_mask<_BytesTp, _AbiTp>& m, const basic_vec<_Ip, _AbiIp>& indexes)
+template<mask_type _Mp, vec_integral _Ip>
+constexpr basic_mask<simd_mask_element_size_v<_Mp>, typename _Ip::abi_type>
+permute(x86_avx512_tag, const _Mp& m, const _Ip& indexes)
 {
-  constexpr int _Np = basic_mask<_BytesTp, _AbiTp>::size;
+  using _Index = typename _Ip::value_type;
+  constexpr int _Np = _Mp::size();
 
   // Convert the mask to a vec with elements which are the same size as the
   // indexes, permute that, and then convert back to bits. :TODO: For ICX
   // onwards it may be faster to convert the indexes to bytes and then do a
   // permutex2var_epi8, which will allow a permute of up to 128 bits in the
   // mask.
-  constexpr auto zeroMaskElement = vec<_Ip, _Np>();
-  constexpr auto nonZeroMaskElement = vec<_Ip, _Np>(_Ip(~_Ip()));
-  const auto maskAsSimd = select(mask<_Ip, _Np>(m), nonZeroMaskElement, zeroMaskElement);
+  constexpr auto zeroMaskElement = vec<_Index, _Np>();
+  constexpr auto nonZeroMaskElement = vec<_Index, _Np>(_Index(~_Index()));
+  const auto maskAsSimd = select(mask<_Index, _Np>(m), nonZeroMaskElement, zeroMaskElement);
 
   const auto r = permute(maskAsSimd, indexes) != cw<0>;
-  return  basic_mask<_BytesTp, _AbiIp>(r);
+  return basic_mask<simd_mask_element_size_v<_Mp>, typename _Ip::abi_type>(r);
 }
 
 /// Use a generator to permute a compact bit mask.
