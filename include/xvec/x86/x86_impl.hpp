@@ -781,7 +781,7 @@ constexpr auto gather_from(x86_avx2_tag, const _Range& r,
 
 /// Scatter a single register of values using a single register of 32- or 64-bit indexes.
 template<vec_type _Vp, vec_integral _Iv>
-inline void scatterImpl(const _Vp& v, const _Iv& idx, auto ptr, std::uint64_t m)
+void scatterImpl(const _Vp& v, const _Iv& idx, auto ptr, std::uint64_t m)
 {
   using _Tp = typename _Vp::value_type;
   using _IW = typename _Iv::value_type;
