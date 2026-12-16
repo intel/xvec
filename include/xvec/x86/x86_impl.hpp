@@ -1768,7 +1768,7 @@ constexpr _Vp fsl(x86_avxsnc_tag, const _Vp& high, const _Vp& low, const _Sp& sh
 #endif // __AVX512VBMI2__
 
 template<vec_of<std::int16_t> _Lhs, vec_of<std::int16_t> _Rhs, std::integral _Scalar>
-requires (dot_operands<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4)
+requires (dot_product_with_init<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4)
 inline _Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   // The accumulator is at most 32 bits, so wrapping in 32 bits and truncating at the end is exact.
@@ -1779,7 +1779,7 @@ inline _Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 
 /// 8-bit inputs are widened to 16 bits, which represents every value and product exactly.
 template<vec_type _Lhs, vec_type _Rhs, std::integral _Scalar>
-requires (dot_operands<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
+requires (dot_product_with_init<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
           std::integral<typename _Lhs::value_type> && sizeof(typename _Lhs::value_type) == 1 &&
           std::integral<typename _Rhs::value_type> && sizeof(typename _Rhs::value_type) == 1)
 inline _Scalar dot(x86_sse_tag tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
