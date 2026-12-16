@@ -309,6 +309,20 @@ BOOST_AUTO_TEST_CASE(PartialScatterIgnoresOutOfRange64BitIndex)
   BOOST_TEST(out[1] == 7);
 }
 
+BOOST_AUTO_TEST_CASE(MaskedPartialScatterAcceptsMaximumByteIndex)
+{
+  using Index = xvec::simd::vec<std::uint8_t, 2>;
+  using Vec = xvec::simd::vec<std::int32_t, 2>;
+  const Index indexes = std::array<std::uint8_t, 2>{255, 0};
+  std::array<std::int32_t, 256> out{};
+
+  // Clamping the exclusive bound (256) to UINT8_MAX makes the masked check
+  // test 255 < 255, incorrectly skipping the last element.
+  partial_scatter_to(Vec(7), out, indexes != Index(std::uint8_t{0}), indexes);
+  BOOST_TEST(out[255] == 7);
+  BOOST_TEST(out[0] == 0);
+}
+
 BOOST_AUTO_TEST_CASE_TEMPLATE(ScatterToRangeWithSameType, TypeParam, AllSimdTypes)
 {
   using xvec::rebind_cast;
