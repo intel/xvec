@@ -1772,7 +1772,7 @@ constexpr _Vp fsl(x86_avxsnc_tag, const _Vp& high, const _Vp& low, const _Sp& sh
 // which would otherwise be ambiguous with this one.
 template<vec_type _Vp, std::same_as<float> _Scalar>
 requires is_fp16_v<typename _Vp::value_type>
-inline float dot(x86_avx10_tag, const _Vp& lhs, const _Vp& rhs, _Scalar init)
+float dot(x86_avx10_tag, const _Vp& lhs, const _Vp& rhs, _Scalar init)
 {
   constexpr int numHalves = register_size<_Float16, _Vp::size()>;
 

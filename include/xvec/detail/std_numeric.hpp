@@ -106,7 +106,7 @@ constexpr rebind_t<_Up, _Vp> saturating_cast(const _Vp& v) noexcept {
 /// @param init The initial value added to the sum of products.
 /// @return init plus the sum of lhs[i] * rhs[i].
 template<typename _Lhs, typename _Rhs, typename _Scalar>
-requires detail::dot_operands<_Lhs, _Rhs, _Scalar>
+requires detail::dot_product_with_init<_Lhs, _Rhs, _Scalar>
 constexpr _Scalar dot(const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   if (std::is_constant_evaluated())
@@ -123,7 +123,7 @@ constexpr _Scalar dot(const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 /// @param rhs The second vector.
 /// @return The sum of lhs[i] * rhs[i].
 template<typename _Lhs, typename _Rhs>
-requires (vec_arithmetic<_Lhs> && vec_arithmetic<_Rhs>)
+requires detail::dot_operands<_Lhs, _Rhs>
 constexpr auto dot(const _Lhs& lhs, const _Rhs& rhs)
   { return dot(lhs, rhs, detail::dot_product_t<typename _Lhs::value_type, typename _Rhs::value_type>{}); }
 

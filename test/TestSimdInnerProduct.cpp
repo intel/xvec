@@ -149,6 +149,12 @@ BOOST_AUTO_TEST_CASE(DotIntExtremes)
   BOOST_TEST(xvec::simd::dot(U16(std::uint16_t(65535)), S16(std::int16_t(-32768))) == std::int32_t(us));
 }
 
+template<typename L, typename R, typename... Init>
+concept CanDot = requires(const L& lhs, const R& rhs, Init... init) { xvec::simd::dot(lhs, rhs, init...); };
+
+static_assert(!CanDot<xvec::simd::vec<int, 3>, xvec::simd::vec<int, 4>>);
+static_assert(!CanDot<xvec::simd::vec<int, 3>, xvec::simd::vec<int, 4>, int>);
+
 // The default result type is the element product type, so narrow integers accumulate in int.
 static_assert(std::is_same_v<decltype(xvec::simd::dot(std::declval<xvec::simd::vec<std::int8_t, 4>>(),
                                                       std::declval<xvec::simd::vec<std::uint8_t, 4>>())), int>);

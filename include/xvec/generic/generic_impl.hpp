@@ -1130,11 +1130,13 @@ saturating_cast(generic_tag, const _From& input) noexcept
 template<typename _Lhs, typename _Rhs>
 using dot_product_t = decltype(std::declval<_Lhs>() * std::declval<_Rhs>());
 
-/// Operands accepted by dot: two equally sized vectors of arithmetic elements, and an arithmetic initial value.
+/// Operands accepted by dot: two equally sized vectors of arithmetic elements.
+template<typename _Lhs, typename _Rhs>
+concept dot_operands = vec_arithmetic<_Lhs> && vec_arithmetic<_Rhs> && (_Lhs::size() == _Rhs::size());
+
+/// The overload with an initial value additionally requires a non-bool arithmetic scalar.
 template<typename _Lhs, typename _Rhs, typename _Scalar>
-concept dot_operands = 
-  vec_arithmetic<_Lhs> && vec_arithmetic<_Rhs> &&
-  (_Lhs::size() == _Rhs::size()) &&
+concept dot_product_with_init = dot_operands<_Lhs, _Rhs> &&
   is_arithmetic_like_v<_Scalar> && !std::same_as<std::remove_cvref_t<_Scalar>, bool>;
 
 /// @brief Compute the dot product of two vectors.
@@ -1146,7 +1148,7 @@ concept dot_operands =
 /// @param init The value added to the sum of products.
 /// @return init plus the sum of lhs[i] * rhs[i].
 template<typename _Lhs, typename _Rhs, typename _Scalar>
-requires dot_operands<_Lhs, _Rhs, _Scalar>
+requires dot_product_with_init<_Lhs, _Rhs, _Scalar>
 constexpr _Scalar dot(generic_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   using _Acc = std::common_type_t<dot_product_t<typename _Lhs::value_type, typename _Rhs::value_type>, _Scalar>;

@@ -9,8 +9,8 @@
 #include <xvec/simd>
 
 extern "C" float xvec_dot_f16(const xvec::simd::vec<_Float16, 128> x,
-                                        const xvec::simd::vec<_Float16, 128> y,
-                                        const float init)
+                              const xvec::simd::vec<_Float16, 128> y,
+                              const float init)
 {
   return dot(x, y, init);
 }
