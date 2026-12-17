@@ -120,7 +120,7 @@ inline auto gf2p8affine(auto unhandled, auto); // Does nothing for other platfor
 /// @return The accumulated FP32 values.
 template<vec_of<_Float16> _Half, vec_of<float> _Acc>
 requires (_Half::size() == 2 * _Acc::size() && _Acc::size() <= detail::max_native_size<float>)
-inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
+_Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 {
   constexpr int pairs = _Acc::size();
   constexpr int width = detail::register_size<float, pairs>;
@@ -139,7 +139,7 @@ inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 /// Handle arbitrary length inputs which use more than one register.
 template<vec_of<_Float16> _Half, vec_of<float> _Acc>
 requires (_Half::size() == 2 * _Acc::size() && _Acc::size() > detail::max_native_size<float>)
-inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
+_Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 {
   // Chunk in pairs so the FP16 inputs and the accumulator advance together.
   auto wrapper = [](auto x, auto y, auto w) {
@@ -159,7 +159,7 @@ inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 /// @return One 32-bit result element per pair of input elements.
 template<vec_of<std::int16_t> _Sh>
 requires (_Sh::size() % 2 == 0)
-inline vec<std::int32_t, _Sh::size() / 2> pmaddwd(const _Sh& a, const _Sh& b)
+vec<std::int32_t, _Sh::size() / 2> pmaddwd(const _Sh& a, const _Sh& b)
 {
   // AVX has no 256-bit integer instructions, so it is limited to 128-bit registers.
   constexpr int chunk = detail::hasAvx2 ? detail::max_native_size<std::int16_t> : 8;
@@ -199,7 +199,7 @@ enum class op { none, busd, busds, wssd, wssds, bssd, bssds, buud, buuds, wusd, 
 
 /// Apply one VNNI instruction to a single register of accumulator elements.
 template<op _Op, typename _A, typename _B, vec_integral _Acc>
-inline _Acc vnni_impl(const _A& a, const _B& b, const _Acc& acc)
+_Acc vnni_impl(const _A& a, const _B& b, const _Acc& acc)
 {
   constexpr int count = _Acc::size();
   constexpr int width = simd::detail::register_size<std::int32_t, count>;
@@ -274,7 +274,7 @@ inline _Acc vnni_impl(const _A& a, const _B& b, const _Acc& acc)
 
 /// Apply a VNNI instruction to any number of accumulator elements, using as many registers as needed.
 template<op _Op, typename _A, typename _B, vec_integral _Acc>
-inline _Acc chunked_vnni(const _A& a, const _B& b, const _Acc& acc)
+_Acc chunked_vnni(const _A& a, const _B& b, const _Acc& acc)
 {
   using _InA = typename _A::value_type;
   using _InB = typename _B::value_type;
@@ -305,27 +305,27 @@ inline _Acc chunked_vnni(const _A& a, const _B& b, const _Acc& acc)
 /// @return The accumulated 32-bit values.
 template<detail_vnni::byte_vec_of<std::uint8_t> _Ub, detail_vnni::byte_vec_of<std::int8_t> _Sb, vec_of<std::int32_t> _Acc>
 requires (_Ub::size() == 4 * _Acc::size() && _Sb::size() == _Ub::size())
-inline _Acc dpbusd(const _Ub& a, const _Sb& b, const _Acc& acc)
+_Acc dpbusd(const _Ub& a, const _Sb& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::busd>(a, b, acc); }
 
 /// @overload
 /// Operands in the opposite order, with the signed values first. The result is identical.
 template<detail_vnni::byte_vec_of<std::int8_t> _Sb, detail_vnni::byte_vec_of<std::uint8_t> _Ub, vec_of<std::int32_t> _Acc>
 requires (_Ub::size() == 4 * _Acc::size() && _Sb::size() == _Ub::size())
-inline _Acc dpbusd(const _Sb& a, const _Ub& b, const _Acc& acc)
+_Acc dpbusd(const _Sb& a, const _Ub& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::busd>(a, b, acc); }
 
 /// As dpbusd, but each 32-bit result is saturated to the signed 32-bit range (VPDPBUSDS).
 template<detail_vnni::byte_vec_of<std::uint8_t> _Ub, detail_vnni::byte_vec_of<std::int8_t> _Sb, vec_of<std::int32_t> _Acc>
 requires (_Ub::size() == 4 * _Acc::size() && _Sb::size() == _Ub::size())
-inline _Acc dpbusds(const _Ub& a, const _Sb& b, const _Acc& acc)
+_Acc dpbusds(const _Ub& a, const _Sb& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::busds>(a, b, acc); }
 
 /// @overload
 /// Operands in the opposite order, with the signed values first. The result is identical.
 template<detail_vnni::byte_vec_of<std::int8_t> _Sb, detail_vnni::byte_vec_of<std::uint8_t> _Ub, vec_of<std::int32_t> _Acc>
 requires (_Ub::size() == 4 * _Acc::size() && _Sb::size() == _Ub::size())
-inline _Acc dpbusds(const _Sb& a, const _Ub& b, const _Acc& acc)
+_Acc dpbusds(const _Sb& a, const _Ub& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::busds>(a, b, acc); }
 
 /// Accumulate signed 16-bit dot products into 32-bit values using the AVX512-VNNI
@@ -340,13 +340,13 @@ inline _Acc dpbusds(const _Sb& a, const _Ub& b, const _Acc& acc)
 /// @return The accumulated 32-bit values.
 template<vec_of<std::int16_t> _Sh, vec_of<std::int32_t> _Acc>
 requires (_Sh::size() == 2 * _Acc::size())
-inline _Acc dpwssd(const _Sh& a, const _Sh& b, const _Acc& acc)
+_Acc dpwssd(const _Sh& a, const _Sh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wssd>(a, b, acc); }
 
 /// As dpwssd, but each 32-bit result is saturated to the signed 32-bit range (VPDPWSSDS).
 template<vec_of<std::int16_t> _Sh, vec_of<std::int32_t> _Acc>
 requires (_Sh::size() == 2 * _Acc::size())
-inline _Acc dpwssds(const _Sh& a, const _Sh& b, const _Acc& acc)
+_Acc dpwssds(const _Sh& a, const _Sh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wssds>(a, b, acc); }
 #endif
 
@@ -354,61 +354,61 @@ inline _Acc dpwssds(const _Sh& a, const _Sh& b, const _Acc& acc)
 /// Accumulate four signed byte products per signed 32-bit element, wrapping on overflow.
 template<detail_vnni::byte_vec_of<std::int8_t> _A, vec_of<std::int32_t> _Acc, detail_vnni::byte_vec_of<std::int8_t> _B = _A>
 requires (_A::size() == 4 * _Acc::size() && _B::size() == _A::size())
-inline _Acc dpbssd(const _A& a, const _B& b, const _Acc& acc)
+_Acc dpbssd(const _A& a, const _B& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::bssd>(a, b, acc); }
 
 /// As dpbssd, with signed 32-bit saturation.
 template<detail_vnni::byte_vec_of<std::int8_t> _A, vec_of<std::int32_t> _Acc, detail_vnni::byte_vec_of<std::int8_t> _B = _A>
 requires (_A::size() == 4 * _Acc::size() && _B::size() == _A::size())
-inline _Acc dpbssds(const _A& a, const _B& b, const _Acc& acc)
+_Acc dpbssds(const _A& a, const _B& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::bssds>(a, b, acc); }
 
 /// Accumulate four unsigned byte products per unsigned 32-bit element, wrapping on overflow.
 template<detail_vnni::byte_vec_of<std::uint8_t> _A, vec_of<std::uint32_t> _Acc, detail_vnni::byte_vec_of<std::uint8_t> _B = _A>
 requires (_A::size() == 4 * _Acc::size() && _B::size() == _A::size())
-inline _Acc dpbuud(const _A& a, const _B& b, const _Acc& acc)
+_Acc dpbuud(const _A& a, const _B& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::buud>(a, b, acc); }
 
 /// As dpbuud, with unsigned 32-bit saturation.
 template<detail_vnni::byte_vec_of<std::uint8_t> _A, vec_of<std::uint32_t> _Acc, detail_vnni::byte_vec_of<std::uint8_t> _B = _A>
 requires (_A::size() == 4 * _Acc::size() && _B::size() == _A::size())
-inline _Acc dpbuuds(const _A& a, const _B& b, const _Acc& acc)
+_Acc dpbuuds(const _A& a, const _B& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::buuds>(a, b, acc); }
 
 /// Accumulate two unsigned by signed 16-bit products per signed 32-bit element, wrapping on overflow.
 template<vec_of<std::uint16_t> _Uh, vec_of<std::int16_t> _Sh, vec_of<std::int32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size() && _Sh::size() == _Uh::size())
-inline _Acc dpwusd(const _Uh& a, const _Sh& b, const _Acc& acc)
+_Acc dpwusd(const _Uh& a, const _Sh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wusd>(a, b, acc); }
 
 /// @overload
 template<vec_of<std::int16_t> _Sh, vec_of<std::uint16_t> _Uh, vec_of<std::int32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size() && _Sh::size() == _Uh::size())
-inline _Acc dpwusd(const _Sh& a, const _Uh& b, const _Acc& acc)
+_Acc dpwusd(const _Sh& a, const _Uh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wusd>(a, b, acc); }
 
 /// As dpwusd, with signed 32-bit saturation.
 template<vec_of<std::uint16_t> _Uh, vec_of<std::int16_t> _Sh, vec_of<std::int32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size() && _Sh::size() == _Uh::size())
-inline _Acc dpwusds(const _Uh& a, const _Sh& b, const _Acc& acc)
+_Acc dpwusds(const _Uh& a, const _Sh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wusds>(a, b, acc); }
 
 /// @overload
 template<vec_of<std::int16_t> _Sh, vec_of<std::uint16_t> _Uh, vec_of<std::int32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size() && _Sh::size() == _Uh::size())
-inline _Acc dpwusds(const _Sh& a, const _Uh& b, const _Acc& acc)
+_Acc dpwusds(const _Sh& a, const _Uh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wusds>(a, b, acc); }
 
 /// Accumulate two unsigned 16-bit products per unsigned 32-bit element, wrapping on overflow.
 template<vec_of<std::uint16_t> _Uh, vec_of<std::uint32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size())
-inline _Acc dpwuud(const _Uh& a, const _Uh& b, const _Acc& acc)
+_Acc dpwuud(const _Uh& a, const _Uh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wuud>(a, b, acc); }
 
 /// As dpwuud, with unsigned 32-bit saturation.
 template<vec_of<std::uint16_t> _Uh, vec_of<std::uint32_t> _Acc>
 requires (_Uh::size() == 2 * _Acc::size())
-inline _Acc dpwuuds(const _Uh& a, const _Uh& b, const _Acc& acc)
+_Acc dpwuuds(const _Uh& a, const _Uh& b, const _Acc& acc)
   { return detail_vnni::chunked_vnni<detail_vnni::op::wuuds>(a, b, acc); }
 #endif
 
