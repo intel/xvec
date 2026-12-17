@@ -78,7 +78,7 @@ constexpr auto concatConstexpr(const _First& first, const _Second& second, const
 }
 
 template<typename _Result, std::size_t _ElementBytes, typename... _Parts>
-[[gnu::always_inline]] _Result concatStorage(const _Parts&... parts)
+[[gnu::always_inline]] inline _Result concatStorage(const _Parts&... parts)
 {
   // Both full-vector masks and vectors wrap a single builtin vector.
   static_assert(std::is_standard_layout_v<_Result> && std::is_trivially_copyable_v<_Result> &&
