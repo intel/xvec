@@ -672,7 +672,7 @@ constexpr auto load(x86_avx512_tag, std::span<_Up, _Extent> from, _Flags flags)
 /// @tparam ScaleBytes Size in bytes of each element in the memory region.
 /// @param data_ptr Pointer to the region of memory from which to gather.
 template<std::size_t ScaleBytes, vec_integral _Indexes>
-inline auto gather_impl(const void* data_ptr, _Indexes indexes, auto mask)
+auto gather_impl(const void* data_ptr, _Indexes indexes, auto mask)
 {
   static_assert(ScaleBytes == 4 || ScaleBytes == 8, "gather_impl supports only scales 4 and 8");
 
