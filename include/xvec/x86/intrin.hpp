@@ -120,7 +120,7 @@ inline auto gf2p8affine(auto unhandled, auto); // Does nothing for other platfor
 /// @return The accumulated FP32 values.
 template<vec_of<_Float16> _Half, vec_of<float> _Acc>
 requires (_Half::size() == 2 * _Acc::size() && _Acc::size() <= detail::max_native_size<float>)
-inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
+_Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 {
   constexpr int pairs = _Acc::size();
   constexpr int width = detail::register_size<float, pairs>;
@@ -139,7 +139,7 @@ inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 /// Handle arbitrary length inputs which use more than one register.
 template<vec_of<_Float16> _Half, vec_of<float> _Acc>
 requires (_Half::size() == 2 * _Acc::size() && _Acc::size() > detail::max_native_size<float>)
-inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
+_Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 {
   // Chunk in pairs so the FP16 inputs and the accumulator advance together.
   auto wrapper = [](auto x, auto y, auto w) {
