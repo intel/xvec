@@ -672,7 +672,7 @@ constexpr auto load(x86_avx512_tag, std::span<_Up, _Extent> from, _Flags flags)
 /// @tparam ScaleBytes Size in bytes of each element in the memory region.
 /// @param data_ptr Pointer to the region of memory from which to gather.
 template<std::size_t ScaleBytes, vec_integral _Indexes>
-inline auto gather_impl(const void* data_ptr, _Indexes indexes, auto mask)
+auto gather_impl(const void* data_ptr, _Indexes indexes, auto mask)
 {
   static_assert(ScaleBytes == 4 || ScaleBytes == 8, "gather_impl supports only scales 4 and 8");
 
@@ -1861,7 +1861,7 @@ constexpr _Vp fsl(x86_avxsnc_tag, const _Vp& high, const _Vp& low, const _Sp& sh
 
 template<vec_of<std::int16_t> _Lhs, vec_of<std::int16_t> _Rhs, std::integral _Scalar>
 requires (dot_product_with_init<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4)
-inline _Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+_Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   // The accumulator is at most 32 bits, so wrapping in 32 bits and truncating at the end is exact.
   constexpr int numAccs = (_Lhs::size() + 1) / 2;
@@ -1873,7 +1873,7 @@ inline _Scalar dot(x86_sse_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 template<vec_integral _Lhs, vec_integral _Rhs, std::integral _Scalar>
 requires (dot_product_with_init<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
           sizeof(typename _Lhs::value_type) == 1 && sizeof(typename _Rhs::value_type) == 1)
-inline _Scalar dot(x86_sse_tag tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+_Scalar dot(x86_sse_tag tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
   { return dot(tag, rebind_cast<std::int16_t>(lhs), rebind_cast<std::int16_t>(rhs), init); }
 
 #if defined(__AVX10_2__)
@@ -1932,7 +1932,7 @@ template<vec_integral _Lhs, vec_integral _Rhs, std::integral _Scalar>
 requires (dot_product_with_init<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
           !vec_of<_Lhs, bool> && !vec_of<_Rhs, bool> &&
           vnni_dot_operation<_Lhs, _Rhs> != vnni_op::none)
-inline _Scalar dot(x86_avx512_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+_Scalar dot(x86_avx512_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   using _Elem = typename _Lhs::value_type;
   using _Word = std::conditional_t<std::is_unsigned_v<_Elem> && std::is_unsigned_v<typename _Rhs::value_type>,
