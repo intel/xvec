@@ -159,7 +159,7 @@ inline _Acc dpphps(const _Half& a, const _Half& b, const _Acc& acc)
 /// @return One 32-bit result element per pair of input elements.
 template<vec_of<std::int16_t> _Sh>
 requires (_Sh::size() % 2 == 0)
-inline vec<std::int32_t, _Sh::size() / 2> pmaddwd(const _Sh& a, const _Sh& b)
+vec<std::int32_t, _Sh::size() / 2> pmaddwd(const _Sh& a, const _Sh& b)
 {
   // AVX has no 256-bit integer instructions, so it is limited to 128-bit registers.
   constexpr int chunk = detail::hasAvx2 ? detail::max_native_size<std::int16_t> : 8;
