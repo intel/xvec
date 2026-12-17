@@ -246,7 +246,7 @@ inline auto permute_x86_register(x86_avx512_tag, const basic_vec<_Tp, _AbiT>& v,
 // combined. This acts recursively, repeatedly calling back into the permute to
 // handle ever smaller pieces.
 template<vec_unsigned_integral _Vp, vec_integral _Ip>
-inline auto permute_recurse(const _Vp& values, const _Ip& indexes)
+constexpr auto permute_recurse(const _Vp& values, const _Ip& indexes)
 {
   constexpr auto nextPowerOf2 = std::bit_ceil(unsigned(_Vp::size()));
   constexpr auto halfSize = nextPowerOf2 / 2;
