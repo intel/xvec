@@ -1940,10 +1940,10 @@ _Scalar dot(x86_avx512_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
   constexpr int numElems = register_size<_Elem, _Lhs::size()>;
   constexpr int perAcc = sizeof(_Word) / sizeof(_Elem);
   vec<_Word, numElems / perAcc> acc(_Word{0});
-  constexpr auto vnni_op = vnni_dot_operation<_Lhs, _Rhs>;
+  constexpr auto op = vnni_dot_operation<_Lhs, _Rhs>;
 
   chunked_invoke([&](auto x, auto y) {
-    acc = x86::detail_vnni::vnni_impl<vnni_op>(grow<numElems>(x), grow<numElems>(y), acc);
+    acc = x86::detail_vnni::vnni_impl<op>(grow<numElems>(x), grow<numElems>(y), acc);
   }, lhs, rhs);
 
   // Reduce in unsigned arithmetic so overflow wraps before the final conversion.

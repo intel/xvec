@@ -5,5 +5,5 @@
 
 extern "C" auto xvec_saturating_cast_f64_i8(xvec::simd::vec<double> v)
 {
-  return saturating_cast<std::int8_t>(v);
+  return xvec::simd::saturating_cast<std::int8_t>(v);
 }
