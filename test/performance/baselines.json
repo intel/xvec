@@ -376,6 +376,15 @@
   "avxsnc": 25,
   "sse": 15
  },
+ "permute_mask8_64": {
+  "avx": 24,
+  "avx10": 21,
+  "avx2": 19,
+  "avx512": 19,
+  "avxglc": 21,
+  "avxsnc": 21,
+  "sse": 32
+ },
  "permute_mask_u32_4x": {
   "avx": null,
   "avx10": 56,
@@ -420,6 +429,24 @@
   "avxglc": 32,
   "avxsnc": 19,
   "sse": null
+ },
+ "permute_u8_lut16_64": {
+  "avx": 23,
+  "avx10": 15,
+  "avx2": 19,
+  "avx512": 12,
+  "avxglc": 15,
+  "avxsnc": 14,
+  "sse": 36
+ },
+ "permute_u8_lut16_64_ready": {
+  "avx": 21,
+  "avx10": 6,
+  "avx2": 19,
+  "avx512": 12,
+  "avxglc": 6,
+  "avxsnc": 6,
+  "sse": 33
  },
  "popcount_u32x16": {
   "avx": 28,

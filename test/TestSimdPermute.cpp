@@ -151,6 +151,16 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(ReverseGeneratedPermuteUsingSize, TypeParam, Permu
 #endif
 }
 
+BOOST_AUTO_TEST_CASE(SmallByteTableWithWideIndexes)
+{
+  using namespace xvec::simd;
+  const auto table = GetRandomVector<vec<std::uint8_t, 13>>(255);
+  const auto indexes = GetRandomVector<vec<std::uint8_t, 97>>(12);
+  const auto result = permute(table, indexes);
+  for (int i = 0; i < indexes.size(); ++i)
+    BOOST_TEST(+result[i] == +table[indexes[i]]);
+}
+
 BOOST_AUTO_TEST_CASE_TEMPLATE(BySmallIndex, TypeParam, PermuteTestTypes)
 {
   PermuteTestFixture<TypeParam> f;
