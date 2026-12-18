@@ -1126,6 +1126,40 @@ saturating_cast(generic_tag, const _From& input) noexcept
   return rebind_cast<_To>(value);
 }
 
+template<fundamental_integer _To, vec_floating_point _From>
+constexpr auto saturating_cast(generic_tag, const _From& v) noexcept
+{
+  using _Fp = typename _From::value_type;
+  using _F = std::numeric_limits<_Fp>;
+  using _I = std::numeric_limits<_To>;
+  using _Result = rebind_t<_To, _From>;
+  using _Wide = std::conditional_t<(sizeof(_Fp) < 4), std::int16_t, std::int32_t>;
+
+  if constexpr (!_I::is_signed && _I::digits <= _F::digits && _I::digits < _F::max_exponent) {
+    // Both endpoints are exact. max returns its first operand (zero) for NaN.
+    return rebind_cast<_To>(min(max(_From(_Fp(0)), v), _From(_Fp(_I::max()))));
+  } else if constexpr (sizeof(_To) < sizeof(_Wide)) {
+    // Saturation composes. Even for double inputs, smaller destinations need
+    // at most a 32-bit intermediate, which has a packed conversion before AVX-512.
+    return saturating_cast<_To>(saturating_cast<_Wide>(v));
+  } else {
+    // Use the exclusive upper bound, not a rounded floating-point maximum.
+    // If all finite magnitudes fit, only infinities reach the signed bounds.
+    constexpr _Fp upper = _I::digits >= _F::max_exponent ? _F::infinity() :
+      _Fp(2.0 * static_cast<double>(_I::max() / 2 + 1));
+    constexpr _Fp lower = _I::is_signed ? -upper : _Fp(0);
+    const auto inRange = (v > lower) && (v < upper);
+    // Substitute zero before the cast to avoid converting NaNs or values whose
+    // truncated result cannot fit in _To. The selects below use the original v
+    // to set the integer endpoints. NaNs and unsigned underflow stay zero.
+    auto result = rebind_cast<_To>(select(inRange, v, _Fp(0)));
+    using _Mask = typename _Result::mask_type;
+    if constexpr (_I::is_signed)
+      result = select(_Mask(v <= lower), _I::lowest(), result);
+    return select(_Mask(v >= upper), _I::max(), result);
+  }
+}
+
 /// The type of the product of two elements. This is the default result type of dot.
 template<typename _Lhs, typename _Rhs>
 using dot_product_t = decltype(std::declval<_Lhs>() * std::declval<_Rhs>());
