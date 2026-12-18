@@ -621,7 +621,38 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(ConstexprSimplePermute, TypeParam, PermuteTestType
 }
 #endif
 
+template<typename _Tp>
+concept CanCatEmptyVec = requires { cat<_Tp>(); };
+template<std::size_t Bytes>
+concept CanCatEmptyMask = requires { cat<Bytes>(); };
+static_assert(!CanCatEmptyVec<int> && !CanCatEmptyMask<sizeof(int)>);
+
+BOOST_AUTO_TEST_CASE(RuntimeCatUnequalSizes)
+{
+  vec<std::uint8_t, 35> a([](auto i) { return std::uint8_t(i); });
+  vec<std::uint8_t, 54> b([](auto i) { return std::uint8_t(35 + i); });
+  vec<std::uint8_t, 39> c([](auto i) { return std::uint8_t(89 + i); });
+  auto values = cat(a, b, c);
+  auto odd = [](const auto& v) { return (v & std::uint8_t{1}) != std::uint8_t{0}; };
+  auto bits = cat(odd(a), odd(b), odd(c));
+  for (int i = 0; i < 128; ++i) {
+    BOOST_TEST(+values[i] == i);
+    BOOST_TEST(bool(bits[i]) == (i % 2 != 0));
+  }
+}
+
 #if defined(_XVEC_HAS_CONSTEXPR)
+BOOST_AUTO_TEST_CASE(ConstexprCatUnequalSizes)
+{
+  constexpr auto v = cat<int>(vec<int, 3>(1), vec<int, 2>(2), vec<int, 1>(3));
+  static_assert(to_array(v) == std::array{1, 1, 1, 2, 2, 3});
+
+  constexpr auto m = cat<sizeof(int)>(mask<int, 3>([](auto i) { return i == 1; }),
+                                      mask<int, 2>([](auto i) { return i == 0; }),
+                                      mask<int, 1>([](auto) { return true; }));
+  static_assert(to_array(m) == std::array{false, true, false, true, false, true});
+}
+
 BOOST_AUTO_TEST_CASE_TEMPLATE(ConstexprCat, TypeParam, PermuteTestTypes)
 {
   constexpr auto v0 = GetConstexprRandomVector<TypeParam, 0>();
