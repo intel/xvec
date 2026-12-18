@@ -152,7 +152,7 @@ template<saturation_integer T>
 template<fundamental_integer T, fundamental_integer S>
 [[nodiscard]] constexpr T shl(T x, S s) noexcept
 {
-  constexpr S width = std::numeric_limits<std::make_unsigned_t<T>>::digits;
+  constexpr auto width = std::numeric_limits<std::make_unsigned_t<T>>::digits;
   if constexpr (std::is_signed_v<S>) {
     if (s < 0)
       return s <= -width ? T(x < 0 ? -1 : 0) : T(x >> -s);
@@ -164,7 +164,7 @@ template<fundamental_integer T, fundamental_integer S>
 template<fundamental_integer T, fundamental_integer S>
 [[nodiscard]] constexpr T shr(T x, S s) noexcept
 {
-  constexpr S width = std::numeric_limits<std::make_unsigned_t<T>>::digits;
+  constexpr auto width = std::numeric_limits<std::make_unsigned_t<T>>::digits;
   if constexpr (std::is_signed_v<S>) {
     if (s < 0)
       return s <= -width ? T(0) : T(x << -s);
