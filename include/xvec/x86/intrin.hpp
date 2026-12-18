@@ -222,54 +222,58 @@ _Acc vnni_impl(const _A& a, const _B& b, const _Acc& acc)
   if constexpr (width == 4)
   {
     if constexpr (_Op == op::busd)  return _Acc(_mm_dpbusd_epi32(w, x, y));
-    if constexpr (_Op == op::busds) return _Acc(_mm_dpbusds_epi32(w, x, y));
-    if constexpr (_Op == op::wssd)  return _Acc(_mm_dpwssd_epi32(w, x, y));
-    if constexpr (_Op == op::wssds) return _Acc(_mm_dpwssds_epi32(w, x, y));
+    else if constexpr (_Op == op::busds) return _Acc(_mm_dpbusds_epi32(w, x, y));
+    else if constexpr (_Op == op::wssd)  return _Acc(_mm_dpwssd_epi32(w, x, y));
+    else if constexpr (_Op == op::wssds) return _Acc(_mm_dpwssds_epi32(w, x, y));
 #if defined(__AVX10_2__)
-    if constexpr (_Op == op::bssd)  return _Acc(_mm_dpbssd_epi32(w, x, y));
-    if constexpr (_Op == op::bssds) return _Acc(_mm_dpbssds_epi32(w, x, y));
-    if constexpr (_Op == op::buud)  return _Acc(_mm_dpbuud_epi32(w, x, y));
-    if constexpr (_Op == op::buuds) return _Acc(_mm_dpbuuds_epi32(w, x, y));
-    if constexpr (_Op == op::wusd)  return _Acc(_mm_dpwusd_epi32(w, x, y));
-    if constexpr (_Op == op::wusds) return _Acc(_mm_dpwusds_epi32(w, x, y));
-    if constexpr (_Op == op::wuud)  return _Acc(_mm_dpwuud_epi32(w, x, y));
-    if constexpr (_Op == op::wuuds) return _Acc(_mm_dpwuuds_epi32(w, x, y));
+    else if constexpr (_Op == op::bssd)  return _Acc(_mm_dpbssd_epi32(w, x, y));
+    else if constexpr (_Op == op::bssds) return _Acc(_mm_dpbssds_epi32(w, x, y));
+    else if constexpr (_Op == op::buud)  return _Acc(_mm_dpbuud_epi32(w, x, y));
+    else if constexpr (_Op == op::buuds) return _Acc(_mm_dpbuuds_epi32(w, x, y));
+    else if constexpr (_Op == op::wusd)  return _Acc(_mm_dpwusd_epi32(w, x, y));
+    else if constexpr (_Op == op::wusds) return _Acc(_mm_dpwusds_epi32(w, x, y));
+    else if constexpr (_Op == op::wuud)  return _Acc(_mm_dpwuud_epi32(w, x, y));
+    else if constexpr (_Op == op::wuuds) return _Acc(_mm_dpwuuds_epi32(w, x, y));
 #endif
+    else static_assert(detail::dependent_false<_Acc>, "Unsupported VNNI opcode for this target");
   }
   else if constexpr (width == 8)
   {
     if constexpr (_Op == op::busd)  return _Acc(_mm256_dpbusd_epi32(w, x, y));
-    if constexpr (_Op == op::busds) return _Acc(_mm256_dpbusds_epi32(w, x, y));
-    if constexpr (_Op == op::wssd)  return _Acc(_mm256_dpwssd_epi32(w, x, y));
-    if constexpr (_Op == op::wssds) return _Acc(_mm256_dpwssds_epi32(w, x, y));
+    else if constexpr (_Op == op::busds) return _Acc(_mm256_dpbusds_epi32(w, x, y));
+    else if constexpr (_Op == op::wssd)  return _Acc(_mm256_dpwssd_epi32(w, x, y));
+    else if constexpr (_Op == op::wssds) return _Acc(_mm256_dpwssds_epi32(w, x, y));
 #if defined(__AVX10_2__)
-    if constexpr (_Op == op::bssd)  return _Acc(_mm256_dpbssd_epi32(w, x, y));
-    if constexpr (_Op == op::bssds) return _Acc(_mm256_dpbssds_epi32(w, x, y));
-    if constexpr (_Op == op::buud)  return _Acc(_mm256_dpbuud_epi32(w, x, y));
-    if constexpr (_Op == op::buuds) return _Acc(_mm256_dpbuuds_epi32(w, x, y));
-    if constexpr (_Op == op::wusd)  return _Acc(_mm256_dpwusd_epi32(w, x, y));
-    if constexpr (_Op == op::wusds) return _Acc(_mm256_dpwusds_epi32(w, x, y));
-    if constexpr (_Op == op::wuud)  return _Acc(_mm256_dpwuud_epi32(w, x, y));
-    if constexpr (_Op == op::wuuds) return _Acc(_mm256_dpwuuds_epi32(w, x, y));
+    else if constexpr (_Op == op::bssd)  return _Acc(_mm256_dpbssd_epi32(w, x, y));
+    else if constexpr (_Op == op::bssds) return _Acc(_mm256_dpbssds_epi32(w, x, y));
+    else if constexpr (_Op == op::buud)  return _Acc(_mm256_dpbuud_epi32(w, x, y));
+    else if constexpr (_Op == op::buuds) return _Acc(_mm256_dpbuuds_epi32(w, x, y));
+    else if constexpr (_Op == op::wusd)  return _Acc(_mm256_dpwusd_epi32(w, x, y));
+    else if constexpr (_Op == op::wusds) return _Acc(_mm256_dpwusds_epi32(w, x, y));
+    else if constexpr (_Op == op::wuud)  return _Acc(_mm256_dpwuud_epi32(w, x, y));
+    else if constexpr (_Op == op::wuuds) return _Acc(_mm256_dpwuuds_epi32(w, x, y));
 #endif
+    else static_assert(detail::dependent_false<_Acc>, "Unsupported VNNI opcode for this target");
   }
-  else
+  else if constexpr (width == 16)
   {
     if constexpr (_Op == op::busd)  return _Acc(_mm512_dpbusd_epi32(w, x, y));
-    if constexpr (_Op == op::busds) return _Acc(_mm512_dpbusds_epi32(w, x, y));
-    if constexpr (_Op == op::wssd)  return _Acc(_mm512_dpwssd_epi32(w, x, y));
-    if constexpr (_Op == op::wssds) return _Acc(_mm512_dpwssds_epi32(w, x, y));
+    else if constexpr (_Op == op::busds) return _Acc(_mm512_dpbusds_epi32(w, x, y));
+    else if constexpr (_Op == op::wssd)  return _Acc(_mm512_dpwssd_epi32(w, x, y));
+    else if constexpr (_Op == op::wssds) return _Acc(_mm512_dpwssds_epi32(w, x, y));
 #if defined(__AVX10_2__)
-    if constexpr (_Op == op::bssd)  return _Acc(_mm512_dpbssd_epi32(w, x, y));
-    if constexpr (_Op == op::bssds) return _Acc(_mm512_dpbssds_epi32(w, x, y));
-    if constexpr (_Op == op::buud)  return _Acc(_mm512_dpbuud_epi32(w, x, y));
-    if constexpr (_Op == op::buuds) return _Acc(_mm512_dpbuuds_epi32(w, x, y));
-    if constexpr (_Op == op::wusd)  return _Acc(_mm512_dpwusd_epi32(w, x, y));
-    if constexpr (_Op == op::wusds) return _Acc(_mm512_dpwusds_epi32(w, x, y));
-    if constexpr (_Op == op::wuud)  return _Acc(_mm512_dpwuud_epi32(w, x, y));
-    if constexpr (_Op == op::wuuds) return _Acc(_mm512_dpwuuds_epi32(w, x, y));
+    else if constexpr (_Op == op::bssd)  return _Acc(_mm512_dpbssd_epi32(w, x, y));
+    else if constexpr (_Op == op::bssds) return _Acc(_mm512_dpbssds_epi32(w, x, y));
+    else if constexpr (_Op == op::buud)  return _Acc(_mm512_dpbuud_epi32(w, x, y));
+    else if constexpr (_Op == op::buuds) return _Acc(_mm512_dpbuuds_epi32(w, x, y));
+    else if constexpr (_Op == op::wusd)  return _Acc(_mm512_dpwusd_epi32(w, x, y));
+    else if constexpr (_Op == op::wusds) return _Acc(_mm512_dpwusds_epi32(w, x, y));
+    else if constexpr (_Op == op::wuud)  return _Acc(_mm512_dpwuud_epi32(w, x, y));
+    else if constexpr (_Op == op::wuuds) return _Acc(_mm512_dpwuuds_epi32(w, x, y));
 #endif
+    else static_assert(detail::dependent_false<_Acc>, "Unsupported VNNI opcode for this target");
   }
+  else static_assert(detail::dependent_false<_Acc>, "Unsupported VNNI register width");
 }
 
 /// Apply a VNNI instruction to any number of accumulator elements, using as many registers as needed.
