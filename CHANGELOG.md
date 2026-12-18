@@ -14,5 +14,4 @@ This page documents the version history and changes for the **xvec** library.
 - Added SIMD `shl` and `shr` ([P3793](https://wg21.link/P3793)) with scalar or per-element shift counts. Negative counts reverse direction, and overlong shifts produce zero or sign fill.
 - Fixed AVX-512 scatter truncating 64-bit indexes, which could write to the wrong element even when using `partial_scatter_to`.
 - Added width-independent integer dot-product intrinsics in `xvec::simd::x86`, including `pmaddwd`, `dpbusd`, `dpbusds`, `dpwssd`, `dpwssds`, `dpbssd`, `dpbuud`, `dpwusd` and `dpwuud`.
-
 - Added `dot(lhs, rhs, init)` and `dot(lhs, rhs)` to compute the dot product of vectors of any size, following `std::linalg::dot`. Products are accumulated in the common type of the element product and `init` (integers wrap), and the result has the type of `init`. Where possible the underlying hardware intrinsics are used to accelerate these operations. The x86 VNNI byte dot-product intrinsics accept plain `char` inputs wherever their signedness matches the required operand.
