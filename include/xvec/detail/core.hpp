@@ -532,7 +532,26 @@ struct vec_traits
 
 };
 
-/// Traits for generic mask types which use a standard vector register to represent the mask.
+/// Integer storage for compact masks, with one bit per logical lane.
+/// @internal
+template<simd_size_type _Np>
+struct compact_mask_storage
+{
+  static_assert(_Np <= 128, "Compact mask exceeds the 128-bit storage width");
+  using builtin_type = container_for_num_bytes<(_Np + 7) / 8>;
+};
+
+#if defined(__BITINT_MAXWIDTH__) && __BITINT_MAXWIDTH__ > 128
+template<simd_size_type _Np> requires (_Np > 128)
+struct compact_mask_storage<_Np>
+{
+  static constexpr int internalNp = std::bit_ceil(static_cast<unsigned>(_Np));
+  static_assert(internalNp <= __BITINT_MAXWIDTH__, "Compact mask exceeds the compiler's maximum _BitInt width");
+  using builtin_type = unsigned _BitInt(internalNp);
+};
+#endif
+
+/// Traits for compact and vector-backed masks.
 /// @internal
 template<typename _Vendor, std::size_t _Bytes, simd_size_type _Np>
 struct mask_traits
@@ -543,42 +562,14 @@ struct mask_traits
   using signed_vec_for_mask = vec<element_signed_container_type, _Np>;
   using unsigned_vec_for_mask = vec<element_container_type, _Np>;
 
-  // Round up to the next power of 2 to ensure efficient storage. Although
-  // clang/icx handle arbitrary sizes, they don't handle non-byte sizes very
-  // well, and introduce lots of unnecessary code.
-  static constexpr int internalNp = std::bit_ceil(std::max<unsigned>(8, _Np));
-
-#if defined (__llvm__)
-
-  // Two different names for ExtInt/BitInt - choose one explicitly to avoid warnings about deprecations.
-  #if defined(__INTEL_LLVM_COMPILER)
-    #if __INTEL_LLVM_COMPILER > 20220000
-      using compact_builtin_type = unsigned _BitInt(internalNp);
-    #else
-      using compact_builtin_type = unsigned _ExtInt(internalNp);
-    #endif
-  #elif defined(__clang_major__)
-    #if __clang_major__ >= 14
-      using compact_builtin_type = unsigned _BitInt(internalNp);
-    #else
-      using compact_builtin_type = unsigned _ExtInt(internalNp);
-    #endif
-  #else
-    #error "Unknown LLVM-based compiler: choose a bit-precise integer type"
-  #endif
-
-  static constexpr auto all_bits_set = (_Np == internalNp) ? ~compact_builtin_type() : ((compact_builtin_type(1) << _Np) - 1);
-
-#else
-  using compact_builtin_type = __uint128_t;
-  static constexpr auto all_bits_set = (_Np == 128) ? ~compact_builtin_type() : ((compact_builtin_type(1) << _Np) - 1);
-#endif
-
-  using builtin_type =
-    std::conditional_t<has_compact_mask<_Vendor>, compact_builtin_type, typename vec_traits<_Vendor, element_container_type, _Np>::builtin_type>;
+  // Storage for the compact mask.
+  using storage = std::conditional_t<has_compact_mask<_Vendor>, compact_mask_storage<_Np>,
+                                     vec_traits<_Vendor, element_container_type, _Np>>;
+  using builtin_type = typename storage::builtin_type;
 
   static constexpr builtin_type truncate_to_size(builtin_type m) {
-    if constexpr (has_compact_mask<_Vendor>) return m & all_bits_set;
+    if constexpr (has_compact_mask<_Vendor> && _Np < sizeof(builtin_type) * 8)
+      return m & ((builtin_type(1) << _Np) - 1);
     else return m;
   }
 
