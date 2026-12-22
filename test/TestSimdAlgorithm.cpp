@@ -45,6 +45,18 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Maximum,  TypeParam, OrderableSimdTypes)
   BOOST_SIMD_EQUAL(max(f.v1, f.v0), expected);
 }
 
+BOOST_AUTO_TEST_CASE_TEMPLATE(MaximumWithNaN, TypeParam, FloatSimdTypes)
+{
+  using T = typename TypeParam::value_type;
+  const TypeParam zero(T(0));
+  const TypeParam nan(std::numeric_limits<T>::quiet_NaN());
+
+  // xvec keeps the first operand when the comparison is unordered.
+  // This behaviour is checked because saturating_cast relies on it.
+  BOOST_CHECK(all_of(max(zero, nan) == zero));
+  BOOST_CHECK(all_of(isnan(max(nan, zero))));
+}
+
 #if defined(_XVEC_HAS_CONSTEXPR)
 BOOST_AUTO_TEST_CASE_TEMPLATE(ConstexprMaximum, TypeParam, ArithmeticSimdTypes)
 {
