@@ -42,6 +42,7 @@
 
 #include <xvec/detail/std_limits.hpp>
 #include <xvec/detail/std_rebind.hpp>
+#include <xvec/detail/std_utility.hpp>
 
 #include <xvec/generic/generic_impl.hpp>
 #include <xvec/detail/iterator.hpp>
@@ -667,4 +668,3 @@ basic_vec(_Span&&, Ts...)
 
 #include <xvec/detail/reduce.hpp>
 #include <xvec/detail/std_numeric.hpp>
-#include <xvec/detail/std_utility.hpp>

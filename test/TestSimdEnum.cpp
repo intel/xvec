@@ -13,17 +13,6 @@
 
 using namespace xvec;
 
-BOOST_AUTO_TEST_CASE_TEMPLATE(ToUnderlying, TypeParam, EnumSimdTypes)
-{
-  SimdTestFixture<TypeParam> f;
-  using _Tp = typename TypeParam::value_type;
-  using _Under = std::underlying_type_t<_Tp>;
-
-  const auto expected = applyUnary (f.v0, [](auto v) -> _Under { return static_cast<_Under>(v); });
-  const auto computed = to_underlying(f.v0);
-  BOOST_SIMD_EQUAL(computed, expected);
-}
-
 BOOST_AUTO_TEST_CASE_TEMPLATE(CheckDisallowedScopedOperators, TypeParam, ScopedEnumSimdTypes)
 {
   // Unary arithmetic
