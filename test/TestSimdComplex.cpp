@@ -9,6 +9,18 @@
 #include "SimdTestUtilities.hpp"
 #include "TypesToTest.hpp"
 
+#if defined(__AVX__) && !defined(_XVEC_FORCE_SCALAR)
+BOOST_AUTO_TEST_CASE(ComplexRegisterConversions)
+{
+  using T = std::complex<float>;
+  const std::array expected{T{1, 2}, T{3, 4}, T{5, 6}};
+  using V = xvec::simd::vec<T, 3>;
+  const auto reg = V(expected).to_register();
+  const auto restored = V::from_builtin(V::traits::from_register(reg));
+  BOOST_TEST(to_array(restored) == expected, boost::test_tools::per_element());
+}
+#endif
+
 BOOST_AUTO_TEST_CASE_TEMPLATE(ZeroInitialisingConstructor, TypeParam, ComplexSimdTypes)
 {
   typename TypeParam::value_type defaultComplexValue;

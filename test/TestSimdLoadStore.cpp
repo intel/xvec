@@ -11,12 +11,18 @@
 
 namespace {
 
-/// Returns a std::array filled with std::iota starting from `Start`.
+/// Fill with consecutive values, offsetting the imaginary component for complex types.
 template <typename T, std::size_t Count>
-constexpr auto getMemoryBlock()
+constexpr auto getMemoryBlock(int start = 0)
 {
   std::array<T, Count> block{};
-  std::iota(block.begin(), block.end(), T());
+  for (auto& value : block) {
+    if constexpr (xvec::simd::detail::complex_number<T>)
+      value = T(start, start + 1);
+    else
+      value = static_cast<T>(start);
+    ++start;
+  }
   return block;
 }
 
@@ -80,6 +86,7 @@ constexpr auto with_iota_window_even(std::array<T, N> base, std::size_t offset, 
 // what should happen when a complex value is loaded from a real-valued source.
 // Should it convert, or break? For the moment it breaks.
 using LoadableSimdTypes = ArithmeticSimdTypes;
+using StorableSimdTypes = boost::mp11::mp_append<ArithmeticSimdTypes, ComplexSimdTypes>;
 
 /// Check that the default template parameter can be deduced properly.
 using LoadableNativeTypes = boost::mp11::mp_transform<xvec::simd::basic_vec, UnsignedIntegerTypes>;
@@ -904,7 +911,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Store_Partial_Outside_Unmasked_NoConvert, TypePara
   }
 }
 
-BOOST_AUTO_TEST_CASE_TEMPLATE(Store_Inside_Masked_NoConvert, TypeParam, LoadableSimdTypes)
+BOOST_AUTO_TEST_CASE_TEMPLATE(Store_Inside_Masked_NoConvert, TypeParam, StorableSimdTypes)
 {
   using value_type = typename TypeParam::value_type;
   constexpr auto evenMask = getEvenMask<TypeParam>();
@@ -1018,7 +1025,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Store_Inside_Masked_Convert_ToDouble, TypeParam, L
   }
 }
 
-BOOST_AUTO_TEST_CASE_TEMPLATE(Store_Partial_Outside_Masked_NoConvert, TypeParam, LoadableSimdTypes)
+BOOST_AUTO_TEST_CASE_TEMPLATE(Store_Partial_Outside_Masked_NoConvert, TypeParam, StorableSimdTypes)
 {
   using value_type = typename TypeParam::value_type;
   constexpr auto evenMask = getEvenMask<TypeParam>();
@@ -1161,17 +1168,17 @@ struct StoreTest {
 };
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(Store_To_Static_Extent_Ranges, TypeParam,
-                              LoadableSimdTypes) {
+                              StorableSimdTypes) {
   using value_type = typename TypeParam::value_type;
 
   constexpr std::size_t vectorSize = TypeParam::size;
   constexpr std::size_t shortSize = vectorSize - 1;
   constexpr std::size_t largerSize = vectorSize + 2;
-  constexpr value_type fillValue{42};
+  constexpr auto fillValue = getMemoryBlock<value_type, 1>(vectorSize)[0];
 
   constexpr auto evenMask = getEvenMask<TypeParam>();
-  const auto values = xvec::simd::iota<TypeParam>;
-  const auto expectedValues = to_array(values);
+  const auto expectedValues = getMemoryBlock<value_type, vectorSize>();
+  const TypeParam values(expectedValues);
 
   { // C-style array
     value_type carray[vectorSize] = {};

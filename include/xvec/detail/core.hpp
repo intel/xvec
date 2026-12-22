@@ -499,11 +499,11 @@ struct vec_traits
   /// caller is responsible for ensuring that the uninitialised bits are set to
   /// a safe value before calling an intrinsic which requires it.
   static constexpr register_type to_register(builtin_type v) {
-    constexpr auto _regSize = register_size<_Tp, _Np>;
-    static_assert(_Np <= _regSize, "Converting to a smaller register loses data");
+    constexpr auto _regSize = register_size<element_type, _numDataElements>;
+    static_assert(_numDataElements <= _regSize, "Converting to a smaller register loses data");
     
     auto r = [=]<int... _Idx>(std::integer_sequence<int, _Idx...>) {
-        return __builtin_shufflevector(v, v, (_Idx < _Np ? _Idx : -1)...);
+        return __builtin_shufflevector(v, v, (_Idx < _numDataElements ? _Idx : -1)...);
       }(std::make_integer_sequence<int, _regSize>());
 
     return register_type(r);
@@ -513,14 +513,14 @@ struct vec_traits
   /// @param r The register value from which to create the builtin value.
   /// @return A builtin type containing the values from the register.
   static constexpr builtin_type from_register(register_type r) {
-    constexpr auto _regSize = register_size<_Tp, _Np>;
-    static_assert(_Np <= _regSize, "Converting from a smaller register creates undefined values");
-    if constexpr (_Np == _regSize)
+    constexpr auto _regSize = register_size<element_type, _numDataElements>;
+    static_assert(_numDataElements <= _regSize, "Converting from a smaller register creates undefined values");
+    if constexpr (_numDataElements == _regSize)
       return builtin_type(r);
     else
     {
       // Convert to a full register of the builtin elements.
-      using FullRegBuiltin = typename vec<element_container_type, _regSize>::builtin_type;
+      using FullRegBuiltin = typename vec<element_type, _regSize>::builtin_type;
       auto b = FullRegBuiltin(r); 
       
       // Then shuffle down to the correct number of elements.
