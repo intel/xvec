@@ -66,18 +66,46 @@ constexpr auto permute_large_elements(const basic_vec<_Tp, _AbiT>& values, const
 }
 
 
-/// Permute individual bytes using the in-lane shuffle instruction. This is faster
-/// than permutex[2]var_epi8 where it exists for small use cases, and on
-/// machines which don't support permutex[2]var_epi8 extended variants of this which duplicate the source values are likely to be faster too.
-template<typename _Tp, typename _AbiT, typename _Ip, typename _AbiI>
-constexpr auto permute_byte_shuffle (const basic_vec<_Tp, _AbiT>& v, const basic_vec<_Ip, _AbiI>& indexes)
+/// When the table of values to permute contains 16 byte values or fewer, then
+/// the shufb can be used instead. For small index sizes it can be used
+/// directly, and for larger index sizes the values can be replicated into every
+/// 128-bit lane. The extra broadcast costs a little bit, but for machines which
+/// don't have their own byte indexing this is still faster than any
+/// alternative. Once byte indexing in VBMI is available the small table is only
+/// useful for 128-bit table and indexes.
+template<typename _Vp, typename _Ip>
+concept small_byte_lut = vec_type<_Vp> && sizeof(typename _Vp::value_type) == 1 && _Vp::size() <= 16
+                      && vec_integral<_Ip> && (_Ip::size() <= 16 || !hasAvx512Vbmi);
+
+#if defined(__SSSE3__)
+template<vec_type _Vp, vec_integral _Ip>
+requires small_byte_lut<_Vp, _Ip>
+constexpr auto permute(x86_sse_tag, const _Vp& v, const _Ip& indexes)
 {
-  static_assert(sizeof(_Tp) == 1 && sizeof(_Ip) == 1);
-  static_assert(basic_vec<_Tp, _AbiT>::size <= 16 && basic_vec<_Ip, _AbiI>::size <= 16, "Data and indexes must fit first lane");
-  // :TODO: In future both indexes and values could extend beyond lanes through
-  // duplication or multi-lane index merging, which will be faster than using permutex[2]var_epi8.
-  return vec<_Tp, basic_vec<_Ip, _AbiI>::size>(_mm_shuffle_epi8(v.to_register(), (indexes & std::uint8_t(0xf)).to_register()));
+  const auto shuffle = [table = v.to_register()]<typename _Chunk>(const _Chunk& idx) {
+    using _Result = rebind_t<typename _Vp::value_type, _Chunk>;
+    const auto control = (idx & std::uint8_t{15}).to_register();
+#if defined(__AVX512F__) && defined(__AVX512BW__)
+    if constexpr (_Chunk::size() > 32)
+      return _Result(_mm512_shuffle_epi8(_mm512_broadcast_i32x4(table), control));
+    else
+#endif
+#if defined(__AVX2__)
+    if constexpr (_Chunk::size() > 16)
+      return _Result(_mm256_shuffle_epi8(_mm256_broadcastsi128_si256(table), control));
+    else
+#endif
+      return _Result(_mm_shuffle_epi8(table, control));
+  };
+
+  const auto byteIndexes = rebind_cast<std::uint8_t>(indexes);
+#if defined(__AVX__) && !defined(__AVX2__)
+  return chunked_invoke<16>(shuffle, byteIndexes); // AVX only has the XMM byte shuffle.
+#else
+  return chunked_invoke(shuffle, byteIndexes);
+#endif
 }
+#endif
 
 /// Permute one register of Intel AVX2 values.
 template<std::unsigned_integral _Tp, typename _AbiT, std::integral _Ip, typename _AbiI>
@@ -201,7 +229,16 @@ requires (basic_vec<_Tp, _AbiT>::size <= vec<_Tp>::size) // One register's worth
                                                          // that the indexes could be multiple registers.
 inline auto permute_x86_register(x86_avx512_tag, const basic_vec<_Tp, _AbiT>& v, const basic_vec<_Ip, _AbiI>& indexes)
 {
-  const auto rv = permute<vec<_Tp>::size>(v, perm_uninitResize);
+  const auto rv = [&] {
+#if defined(__AVX512VBMI__)
+    // Valid indexes only read the low bytes. Leave the rest of the register
+    // unspecified rather than making GCC materialize a padded table in memory.
+    if constexpr (sizeof(_Tp) == 1 && basic_vec<_Tp, _AbiT>::size() <= 16)
+      return vec<_Tp>(_mm512_castsi128_si512(v.to_register()));
+    else
+#endif
+      return permute<vec<_Tp>::size>(v, perm_uninitResize);
+  }();
 
   auto impl = [=]<typename _Vec>(_Vec i) {
     // Permute instructions require the indexes to be the same size as the values being permute.
@@ -272,6 +309,7 @@ constexpr auto permute_recurse(const _Vp& values, const _Ip& indexes)
 /// smaller permutes, or transforming the permute into a permute of a different
 /// element type to fit.
 template<vec_type _Vp, vec_integral _Ip, std::derived_from<x86_avx2_tag> VENDOR>
+requires (!small_byte_lut<_Vp, _Ip>)
 constexpr basic_vec<typename _Vp::value_type, typename _Ip::abi_type>
 permute(VENDOR tag, const _Vp& v, const _Ip& indexes)
 {
@@ -281,10 +319,7 @@ permute(VENDOR tag, const _Vp& v, const _Ip& indexes)
   auto vc = simd_bit_cast<_C>(v);
 
   // Find the best match to do the permute.
-  if constexpr (sizeof(_Tp) == 1 && sizeof(_Index) == 1 && _Vp::size() <= 16 && _Ip::size() <= 16)
-    // Special case - both source and index fit into one lane, so use an in-lane byte shuffle.
-    return permute_byte_shuffle(v, indexes);
-  else if constexpr (sizeof(_Tp) > 8)
+  if constexpr (sizeof(_Tp) > 8)
     // Special case - large elements are dealt with as though they are pairs of smaller elements.
     return permute_large_elements(v, indexes);
   else if constexpr (std::same_as<VENDOR, x86_avx2_tag> && sizeof(_Tp) < 4)
