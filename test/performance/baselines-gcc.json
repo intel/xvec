@@ -37,20 +37,20 @@
  },
  "cat_mask_u8_2x": {
   "avx": 21,
-  "avx10": 7,
+  "avx10": 4,
   "avx2": 18,
-  "avx512": 5,
-  "avxglc": 7,
-  "avxsnc": 5,
+  "avx512": 4,
+  "avxglc": 4,
+  "avxsnc": 4,
   "sse": 16
  },
  "cat_mask_u8_mixed_sizes": {
   "avx": 30,
   "avx10": 13,
   "avx2": 30,
-  "avx512": 10,
+  "avx512": 8,
   "avxglc": 12,
-  "avxsnc": 10,
+  "avxsnc": 8,
   "sse": 48
  },
  "cat_u8_2x": {
@@ -120,7 +120,7 @@
   "avx": null,
   "avx10": 34,
   "avx2": null,
-  "avx512": 69,
+  "avx512": 68,
   "avxglc": 34,
   "avxsnc": 19,
   "sse": null
@@ -237,7 +237,7 @@
   "avx": null,
   "avx10": 47,
   "avx2": null,
-  "avx512": 85,
+  "avx512": 72,
   "avxglc": 46,
   "avxsnc": 42,
   "sse": null
@@ -298,11 +298,11 @@
  },
  "isnan_f32_64": {
   "avx": null,
-  "avx10": 29,
+  "avx10": 24,
   "avx2": null,
-  "avx512": 25,
-  "avxglc": 29,
-  "avxsnc": 24,
+  "avx512": 22,
+  "avxglc": 24,
+  "avxsnc": 22,
   "sse": null
  },
  "isnan_f32_65": {
@@ -325,19 +325,19 @@
  },
  "mask_from_integer_u32": {
   "avx": 42,
-  "avx10": 5,
+  "avx10": 3,
   "avx2": 14,
   "avx512": 4,
-  "avxglc": 5,
+  "avxglc": 3,
   "avxsnc": 4,
   "sse": 10
  },
  "mask_from_integer_u8": {
   "avx": 121,
-  "avx10": 5,
+  "avx10": 4,
   "avx2": 25,
   "avx512": 4,
-  "avxglc": 5,
+  "avxglc": 4,
   "avxsnc": 4,
   "sse": 15
  },
@@ -469,11 +469,11 @@
  },
  "reduce_min_index_u32": {
   "avx": 11,
-  "avx10": 6,
+  "avx10": 7,
   "avx2": 12,
-  "avx512": 6,
-  "avxglc": 6,
-  "avxsnc": 6,
+  "avx512": 7,
+  "avxglc": 7,
+  "avxsnc": 7,
   "sse": 21
  },
  "saturating_add_i32": {
