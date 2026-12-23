@@ -8,11 +8,25 @@
 
 #include "TypesToTest.hpp"
 #include "SimdTestUtilities.hpp"
+#include <cstddef>
+#include <span>
 
 // :TODO: The tests in this file assume that the values are loaded from real-valued, so
 // what should happen when a complex value is loaded from a real-valued source.
 // Should it convert, or break? For the moment it breaks.
 using LoadableSimdTypes = ArithmeticSimdTypes;
+
+template<typename _Tp>
+auto gatherRange(const _Tp* first, std::size_t count)
+{
+  // Unchecked gathers need signed offsets into the surrounding allocation.
+  // Newer Clang versions can use std::ranges::subrange(first, first + count)
+  // directly, but Clang 15 cannot instantiate it with libstdc++ 15.
+  struct Range : std::span<const _Tp> {
+    const _Tp& operator[](std::ptrdiff_t i) const { return this->data()[i]; }
+  };
+  return Range{std::span(first, count)};
+}
 
 // Build a memory to use for gather/scatter with pre-defined values.
 template<typename _Tp, std::size_t _MemSize>
@@ -39,7 +53,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GatherFromContiguousRange, TypeParam, AllSimdTypes
   constexpr int tableOffset = 44; // Allow space before the range for negative indexes.
   constexpr int rangeSize = 100;
   constexpr int maximumIndex = 127;
-  const auto table = std::ranges::subrange(memTable.begin() + tableOffset, memTable.begin() + tableOffset + rangeSize);
+  const auto table = gatherRange(memTable.data() + tableOffset, rangeSize);
 
   // Most random indexes are valid, while values from 100 through 127 exercise
   // the upper bound. Every value remains representable by a signed byte.
@@ -144,7 +158,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(GatherFromContiguousRangeWithConversion, TypeParam
   constexpr int tableOffset = 44; // Allow space before the range for negative indexes.
   constexpr int rangeSize = 100;
   constexpr int maximumIndex = 127;
-  const auto table = std::ranges::subrange(memTable.begin() + tableOffset, memTable.begin() + tableOffset + rangeSize);
+  const auto table = gatherRange(memTable.data() + tableOffset, rangeSize);
 
   // Most random indexes are valid, while values from 100 through 127 exercise
   // the upper bound. Every value remains representable by a signed byte.
@@ -183,7 +197,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(MaskedGatherFromContiguousRange, TypeParam, AllSim
   constexpr int tableOffset = 44; // Allow space before the range for negative indexes.
   constexpr int rangeSize = 100;
   constexpr int maximumIndex = 127;
-  const auto table = std::ranges::subrange(memTable.begin() + tableOffset, memTable.begin() + tableOffset + rangeSize);
+  const auto table = std::span(memTable).subspan(tableOffset, rangeSize);
 
   // Most random indexes are valid, while values from 100 through 127 exercise
   // the upper bound. Every value remains representable by a signed byte.
@@ -231,7 +245,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(MaskedGatherFromContiguousRangeWithConversion, Typ
   constexpr int tableOffset = 44; // Allow space before the range for negative indexes.
   constexpr int rangeSize = 100;
   constexpr int maximumIndex = 127;
-  const auto table = std::ranges::subrange(memTable.begin() + tableOffset, memTable.begin() + tableOffset + rangeSize);
+  const auto table = gatherRange(memTable.data() + tableOffset, rangeSize);
 
   // Most random indexes are valid, while values from 100 through 127 exercise
   // the upper bound. Every value remains representable by a signed byte.
@@ -351,25 +365,25 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(ScatterToRangeWithSameType, TypeParam, AllSimdType
 
   // Scatter using 8-bit signed indexes.
   auto memory8 = originalMemory;
-  auto table8 = std::ranges::subrange(memory8.begin() + tableOffset, memory8.begin() + tableOffset + rangeSize);
+  auto table8 = std::span(memory8).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table8, rebind_cast<int8_t>(indexes));
   BOOST_TEST(memory8 == expectedMemory, boost::test_tools::per_element());
 
   // Scatter using 16-bit signed indexes.
   auto memory16 = originalMemory;
-  auto table16 = std::ranges::subrange(memory16.begin() + tableOffset, memory16.begin() + tableOffset + rangeSize);
+  auto table16 = std::span(memory16).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table16, rebind_cast<int16_t>(indexes));
   BOOST_TEST(memory16 == expectedMemory, boost::test_tools::per_element());
 
   // Scatter using 32-bit signed indexes.
   auto memory32 = originalMemory;
-  auto table32 = std::ranges::subrange(memory32.begin() + tableOffset, memory32.begin() + tableOffset + rangeSize);
+  auto table32 = std::span(memory32).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table32, rebind_cast<int32_t>(indexes));
   BOOST_TEST(memory32 == expectedMemory, boost::test_tools::per_element());
 
   // Scatter using 64-bit signed indexes.
   auto memory64 = originalMemory;
-  auto table64 = std::ranges::subrange(memory64.begin() + tableOffset, memory64.begin() + tableOffset + rangeSize);
+  auto table64 = std::span(memory64).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table64, rebind_cast<int64_t>(indexes));
   BOOST_TEST(memory64 == expectedMemory, boost::test_tools::per_element());
 
@@ -414,28 +428,28 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(MaskedScatterToContiguousRange, TypeParam, AllSimd
   // Scatter using 8-bit signed indexes.
   const auto indexesAs8 = rebind_cast<int8_t>(indexes);
   auto memory8 = originalMemory;
-  auto table8 = std::ranges::subrange(memory8.begin() + tableOffset, memory8.begin() + tableOffset + rangeSize);
+  auto table8 = std::span(memory8).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table8, typename decltype(indexesAs8)::mask_type(mask), indexesAs8);
   BOOST_TEST(memory8 == expectedMemory, boost::test_tools::per_element());
 
   // Scatter using 16-bit signed indexes.
   const auto indexesAs16 = rebind_cast<int16_t>(indexes);
   auto memory16 = originalMemory;
-  auto table16 = std::ranges::subrange(memory16.begin() + tableOffset, memory16.begin() + tableOffset + rangeSize);
+  auto table16 = std::span(memory16).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table16, typename decltype(indexesAs16)::mask_type(mask), indexesAs16);
   BOOST_TEST(memory16 == expectedMemory, boost::test_tools::per_element());
 
   // Scatter using 32-bit signed indexes.
   const auto indexesAs32 = rebind_cast<int32_t>(indexes);
   auto memory32 = originalMemory;
-  auto table32 = std::ranges::subrange(memory32.begin() + tableOffset, memory32.begin() + tableOffset + rangeSize);
+  auto table32 = std::span(memory32).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table32, typename decltype(indexesAs32)::mask_type(mask), indexesAs32);
   BOOST_TEST(memory32 == expectedMemory, boost::test_tools::per_element());
 
   // Scatter using 64-bit signed indexes.
   const auto indexesAs64 = rebind_cast<int64_t>(indexes);
   auto memory64 = originalMemory;
-  auto table64 = std::ranges::subrange(memory64.begin() + tableOffset, memory64.begin() + tableOffset + rangeSize);
+  auto table64 = std::span(memory64).subspan(tableOffset, rangeSize);
   partial_scatter_to(f.v0, table64, typename decltype(indexesAs64)::mask_type(mask), indexesAs64);
   BOOST_TEST(memory64 == expectedMemory, boost::test_tools::per_element());
 
