@@ -87,7 +87,7 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Dpphps, TypeParam, DpphpsTypes)
 }
 #endif
 
-#if ((defined(__AVX512VNNI__) && defined(__AVX512VL__)) || defined(__AVX10_2__)) && !defined(_XVEC_FORCE_SCALAR)
+#if (defined(_XVEC_VNNI_BASE) || defined(_XVEC_VNNI_INT8) || defined(_XVEC_VNNI_INT16)) && !defined(_XVEC_FORCE_SCALAR)
 template<typename _A, typename _B, typename _Acc, bool _Sat, typename _Fn>
 void checkVnni(_Fn fn, int per, int limit)
 {
@@ -115,7 +115,7 @@ void checkVnni(_Fn fn, int per, int limit)
 template<int _N, int _Per>
 inline constexpr int vnniAccs = std::max(1, _N / _Per);
 
-#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
+#if defined(_XVEC_VNNI_BASE)
 BOOST_AUTO_TEST_CASE_TEMPLATE(Dpbusd, TypeParam, AllSizes)
 {
   using Acc = xvec::simd::vec<std::int32_t, vnniAccs<TypeParam::value, 4>>;
@@ -139,6 +139,10 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(Dpwssd, TypeParam, AllSizes)
 {
   using Acc = xvec::simd::vec<std::int32_t, vnniAccs<TypeParam::value, 2>>;
   using H = xvec::simd::vec<std::int16_t, 2 * vnniAccs<TypeParam::value, 2>>;
+  static_assert(requires(H h, Acc acc) {
+    xvec::simd::x86::dpwssd<H, Acc>(h, std::int16_t{1}, acc);
+    xvec::simd::x86::dpwssds<H, Acc>(h, std::int16_t{1}, acc);
+  });
   checkVnni<H, H, Acc, false>([](auto a, auto b, auto c) { return xvec::simd::x86::dpwssd(a, b, c); }, 2, 30000);
   checkVnni<H, H, Acc, true>([](auto a, auto b, auto c) { return xvec::simd::x86::dpwssds(a, b, c); }, 2, 30000);
 }
@@ -155,7 +159,7 @@ BOOST_AUTO_TEST_CASE(DpwssdWrapAndSaturate)
 }
 #endif
 
-#if defined(__AVX10_2__)
+#if defined(_XVEC_VNNI_INT8)
 BOOST_AUTO_TEST_CASE_TEMPLATE(DpSameSignBytes, TypeParam, AllSizes)
 {
   using namespace xvec::simd;
@@ -169,6 +173,9 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(DpSameSignBytes, TypeParam, AllSizes)
   checkVnni<U, U, U32, true>(x86::dpbuuds<U, U32>, 4, 255);
 }
 
+#endif
+
+#if defined(_XVEC_VNNI_INT16)
 BOOST_AUTO_TEST_CASE_TEMPLATE(DpUnsignedWords, TypeParam, AllSizes)
 {
   using namespace xvec::simd;
@@ -176,6 +183,10 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(DpUnsignedWords, TypeParam, AllSizes)
   using U = vec<std::uint16_t, 2 * vnniAccs<TypeParam::value, 2>>;
   using I32 = vec<std::int32_t, vnniAccs<TypeParam::value, 2>>;
   using U32 = vec<std::uint32_t, vnniAccs<TypeParam::value, 2>>;
+  static_assert(requires(U u, U32 acc) {
+    x86::dpwuud<U, U32>(u, std::uint16_t{1}, acc);
+    x86::dpwuuds<U, U32>(u, std::uint16_t{1}, acc);
+  });
   checkVnni<U, U, U32, false>(x86::dpwuud<U, U32>, 2, 65535);
   checkVnni<U, U, U32, true>(x86::dpwuuds<U, U32>, 2, 65535);
   checkVnni<U, S, I32, false>(x86::dpwusd<U, S, I32>, 2, 32767);

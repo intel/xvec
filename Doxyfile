@@ -2533,7 +2533,8 @@ INCLUDE_FILE_PATTERNS  =
 # This tag requires that the tag ENABLE_PREPROCESSING is set to YES.
 
 PREDEFINED             = "_XVEC_UNARY_MATHS_OP(NAME)=template<detail::math_floating_point _Vp> constexpr detail::deduced_vec_t<_Vp> NAME(const _Vp& v)" \
-                         "_XVEC_BINARY_MATHS_OP(NAME)=template<detail::math_floating_point _Vp> constexpr auto NAME(const _Vp& v0, const _Vp& v1)"
+                         "_XVEC_BINARY_MATHS_OP(NAME)=template<detail::math_floating_point _Vp> constexpr auto NAME(const _Vp& v0, const _Vp& v1)" \
+                         _XVEC_VNNI_BASE _XVEC_VNNI_INT8 _XVEC_VNNI_INT16
 
 # If the MACRO_EXPANSION and EXPAND_ONLY_PREDEF tags are set to YES then this
 # tag can be used to specify a list of macro names that should be expanded. The
