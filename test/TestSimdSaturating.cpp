@@ -501,9 +501,9 @@ struct FloatingSatCastCases {
   static constexpr From inside = allFiniteFit ? F::max() : From(upper - upper / 2 * F::epsilon());
 
   static constexpr auto values = std::to_array<From>({
-    0.0, -0.0, F::quiet_NaN(), -F::quiet_NaN(), F::signaling_NaN(),
+    From(0.0), From(-0.0), F::quiet_NaN(), -F::quiet_NaN(), F::signaling_NaN(),
     F::infinity(), -F::infinity(),
-    0.75, -0.75, 42.75, -42.75,
+    From(0.75), From(-0.75), From(42.75), From(-42.75),
     inside, -inside, edge, -edge, F::max(), F::lowest(),
     F::denorm_min(), -F::denorm_min(), F::min(), -F::min()
   });

@@ -8,6 +8,7 @@
 
 #include "TypesToTest.hpp"
 #include "SimdTestUtilities.hpp"
+#include <span>
 
 BOOST_AUTO_TEST_CASE_TEMPLATE(CompressByFullMask, TypeParam, PermuteTestTypes)
 {
@@ -36,7 +37,8 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(CompressByFullMask, TypeParam, PermuteTestTypes)
     // Undefined values will be present for unused elements, so only check the first values.
     const auto computedWithUndefined = compress(f.v0, selector);
     auto numToCheck = maskBits.count();
-    BOOST_TEST(std::views::take(to_array(computedWithUndefined), numToCheck) == std::views::take(expected, numToCheck), boost::test_tools::per_element());
+    const auto actual = to_array(computedWithUndefined);
+    BOOST_TEST(std::span(actual).first(numToCheck) == std::span(expected).first(numToCheck), boost::test_tools::per_element());
 
     // Overloaded version allows data to be inserted in the unused elements.
     const auto computedWithFill = compress(f.v0, selector, fillValue);

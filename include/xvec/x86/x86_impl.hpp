@@ -752,7 +752,7 @@ constexpr auto gather_from(x86_avx2_tag, const _Range& r,
     if constexpr (!contains_flag<flag_unchecked>(flags)) {
       if constexpr (std::is_signed_v<_Idx>)
         m = m && (idx >= _Idx(0));
-      if (rmax <= std::numeric_limits<_Idx>::max())
+      if (std::cmp_less_equal(+rmax, +std::numeric_limits<_Idx>::max()))
         m = m && (idx < static_cast<_Idx>(rmax));
     }
     using Result = rebind_t<Word, _VecIdx>;

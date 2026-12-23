@@ -6,7 +6,9 @@
 //
 //===----------------------------------------------------------------------===//
 
+#include <algorithm>
 #include <iostream>
+#include <iterator>
 #include <xvec/simd>
 
 // make iterators printable for the test results.
@@ -179,8 +181,9 @@ BOOST_AUTO_TEST_CASE_TEMPLATE(IteratorRange, TypeParam, AllIterableSimdTypes)
 
   // Reverse
   std::vector<typename TypeParam::value_type> v1;
-  for (auto e : f.v0 | std::views::reverse) v1.insert(v1.begin(), e);
-  BOOST_TEST(v1 == f.v0, boost::test_tools::per_element());
+  std::ranges::reverse_copy(f.v0, std::back_inserter(v1));
+  std::reverse(v0.begin(), v0.end());
+  BOOST_TEST(v1 == v0, boost::test_tools::per_element());
 
   // Doesn't need to be exhaustive - a couple of examples checking basic behaviour is okay.
 }
