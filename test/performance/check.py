@@ -24,6 +24,7 @@ TARGETS = {
     "sse": ("goldmont", "goldmont", []),
     "avx": ("core-avx-i", "ivybridge", []),
     "avx2": ("core-avx2", "haswell", []),
+    "lnl": ("lunarlake", "lunarlake", []),
     "avx512": ("skylake-avx512", "skylake-avx512", []),
     "avxsnc": ("icelake-server", "icelake-server", []),
     "avxglc": ("sapphirerapids", "sapphirerapids", []),

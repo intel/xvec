@@ -1547,14 +1547,15 @@ constexpr basic_vec<_Tp, _Abi> bitreverse(x86_sse_tag, const basic_vec<_Tp, _Abi
   return chunked_invoke(byteBitReverser, x);
 }
 
+#if defined(__GFNI__)
 /// @brief Reverse the order of the bits in each byte using the GFNI ISA.
-/// @tparam _Np The number of elements in each vec
 /// @param x The vec value whose bits will be reversed.
 /// @return The bit-reverse vec value.
 template<vec_integral _Vp>
 requires (sizeof(typename _Vp::value_type) == 1) // Multi-byte reversal handled generically.
-constexpr _Vp bitreverse(x86_avxsnc_tag, const _Vp& x) noexcept
+constexpr _Vp bitreverse(x86_avx2_tag, const _Vp& x) noexcept
   { return x86::gf2p8affine(x, std::uint64_t(0x8040201008040201)); }
+#endif
 
 template<typename _Tp, typename _Abi>
 requires (detail::is_floating_point_v<_Tp>)
@@ -1900,39 +1901,12 @@ float dot(x86_avx10_tag, const _Vp& lhs, const _Vp& rhs, _Scalar init)
 }
 #endif // __AVX10_2__
 
-#if (defined(__AVX512VNNI__) && defined(__AVX512VL__)) || defined(__AVX10_2__)
-using vnni_op = x86::detail_vnni::op;
-
-template<typename _L, typename _R>
-inline constexpr vnni_op vnni_dot_instruction = vnni_op::none;
-
-#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
-template<> inline constexpr vnni_op vnni_dot_instruction<std::uint8_t, std::int8_t> = vnni_op::busd;
-template<> inline constexpr vnni_op vnni_dot_instruction<std::int8_t, std::uint8_t> = vnni_op::busd;
-template<> inline constexpr vnni_op vnni_dot_instruction<std::int16_t, std::int16_t> = vnni_op::wssd;
-#endif
-
-#if defined(__AVX10_2__)
-template<> inline constexpr vnni_op vnni_dot_instruction<std::int8_t, std::int8_t> = vnni_op::bssd;
-template<> inline constexpr vnni_op vnni_dot_instruction<std::uint8_t, std::uint8_t> = vnni_op::buud;
-template<> inline constexpr vnni_op vnni_dot_instruction<std::uint16_t, std::int16_t> = vnni_op::wusd;
-template<> inline constexpr vnni_op vnni_dot_instruction<std::int16_t, std::uint16_t> = vnni_op::wusd;
-template<> inline constexpr vnni_op vnni_dot_instruction<std::uint16_t, std::uint16_t> = vnni_op::wuud;
-#endif
-
-// Map character types such as plain char to their explicitly signed or unsigned
-// counterparts for opcode lookup in the variables above. The fixed-width
-// integer types stay unchanged.
-template<vec_integral _Lhs, vec_integral _Rhs>
-inline constexpr vnni_op vnni_dot_operation =
-    vnni_dot_instruction<x86::detail_vnni::canonical_vnni_element_t<typename _Lhs::value_type>,
-                         x86::detail_vnni::canonical_vnni_element_t<typename _Rhs::value_type>>;
-
+#if defined(_XVEC_VNNI_BASE) || defined(_XVEC_VNNI_INT8) || defined(_XVEC_VNNI_INT16)
 template<vec_integral _Lhs, vec_integral _Rhs, std::integral _Scalar>
 requires (dot_product_with_init<_Lhs, _Rhs, _Scalar> && sizeof(_Scalar) <= 4 &&
           !vec_of<_Lhs, bool> && !vec_of<_Rhs, bool> &&
-          vnni_dot_operation<_Lhs, _Rhs> != vnni_op::none)
-_Scalar dot(x86_avx512_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
+          x86::detail_vnni::dot_operation<_Lhs, _Rhs> != x86::detail_vnni::op::none)
+_Scalar dot(x86_avx2_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
 {
   using _Elem = typename _Lhs::value_type;
   using _Word = std::conditional_t<std::is_unsigned_v<_Elem> && std::is_unsigned_v<typename _Rhs::value_type>,
@@ -1940,7 +1914,7 @@ _Scalar dot(x86_avx512_tag, const _Lhs& lhs, const _Rhs& rhs, _Scalar init)
   constexpr int numElems = register_size<_Elem, _Lhs::size()>;
   constexpr int perAcc = sizeof(_Word) / sizeof(_Elem);
   vec<_Word, numElems / perAcc> acc(_Word{0});
-  constexpr auto op = vnni_dot_operation<_Lhs, _Rhs>;
+  constexpr auto op = x86::detail_vnni::dot_operation<_Lhs, _Rhs>;
 
   chunked_invoke([&](auto x, auto y) {
     acc = x86::detail_vnni::vnni_impl<op>(grow<numElems>(x), grow<numElems>(y), acc);

@@ -373,6 +373,17 @@ xvec_processor(
   SDE_CPU bdw
 )
 
+# Cover GFNI and all three AVX-VNNI extensions without AVX-512.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag("-march=lunarlake" XVEC_HAS_LUNARLAKE)
+if(XVEC_HAS_LUNARLAKE)
+  xvec_processor(
+    lnl
+    COMPILE_FLAGS -march=lunarlake
+    SDE_CPU lnl
+  )
+endif()
+
 xvec_processor(
   avx512
   COMPILE_FLAGS -march=skylake-avx512
