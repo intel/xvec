@@ -1,0 +1,34 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "xvec: Run smoke tests",
+            "type": "process",
+            "command": "bash",
+            "args": [".devcontainer/test.sh", "TestSimdSmoke", "all"],
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "xvec: Test current file",
+            "type": "process",
+            "command": "bash",
+            "args": [".devcontainer/test.sh", "${fileBasenameNoExtension}", "${input:processor}"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "processor",
+            "type": "pickString",
+            "description": "Select an xvec test target",
+            "options": [
+                { "label": "Generic", "value": "generic" },
+                { "label": "AVX2", "value": "avx2" },
+                { "label": "AVX-512 (Sapphire Rapids)", "value": "avxglc" },
+                { "label": "All three", "value": "all" }
+            ],
+            "default": "generic"
+        }
+    ]
+}

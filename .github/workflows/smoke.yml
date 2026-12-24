@@ -10,11 +10,6 @@ on:
 permissions:
   contents: read
 
-env:
-  SDE_ARCHIVE: sde-external-10.8.0-2026-03-15-lin.tar.xz
-  SDE_SHA256: 50b320cd226acef7a491f5b321fc1be3c3c7984f9e27a456e64894b5b0979dd3
-  SDE_URL: https://downloadmirror.intel.com/915934/sde-external-10.8.0-2026-03-15-lin.tar.xz
-
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -34,12 +29,8 @@ jobs:
 
       - name: Install Intel SDE
         run: |
-          curl --fail --location --retry 3 --output "/tmp/${SDE_ARCHIVE}" "${SDE_URL}"
-          echo "${SDE_SHA256}  /tmp/${SDE_ARCHIVE}" | sha256sum --check
-          sudo mkdir --parents /opt/intel-sde
-          sudo tar --extract --xz --file "/tmp/${SDE_ARCHIVE}" \
-            --directory /opt/intel-sde --strip-components=1
-          echo "/opt/intel-sde" >> "${GITHUB_PATH}"
+          bash .github/scripts/install-sde.sh "$RUNNER_TEMP/intel-sde"
+          echo "$RUNNER_TEMP/intel-sde" >> "$GITHUB_PATH"
 
       - name: Configure tests
         run: |
