@@ -1,5 +1,21 @@
 # Contributing
 
+### Try xvec in GitHub Codespaces
+
+[Create a codespace on the trial branch](https://codespaces.new/intel/xvec/tree/codespaces-trial)
+or open this checkout locally with **Dev Containers: Reopen in Container** in VS Code.
+Setup downloads Intel SDE, configures the FAST test suite with Clang and runs
+the generic smoke test. The build directory is `build/`.
+
+Open [TestSimdSmoke.cpp](test/TestSimdSmoke.cpp) and run **Tasks: Run Build Task**
+to test the active file. Choose generic, AVX2, AVX-512 (`avxglc`) or all three.
+CTest runs the executable under Intel SDE, so the host need not support AVX-512.
+To run all three smoke tests from the terminal:
+
+```sh
+bash .devcontainer/test.sh TestSimdSmoke all
+```
+
 ### License
 
 xvec is licensed under the terms in [LICENSE.txt](LICENSE.txt). By contributing to the project, you agree to the license and copyright terms therein and release your contribution under these terms.

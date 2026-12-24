@@ -1,5 +1,7 @@
 # Extensible Vectorization Library - xvec
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/intel/xvec/tree/codespaces-trial)
+
 [![Documentation](https://github.com/intel/xvec/actions/workflows/docs.yml/badge.svg)](https://github.com/intel/xvec/actions/workflows/docs.yml)
 [![SmokeTest verification](https://github.com/intel/xvec/actions/workflows/smoke.yml/badge.svg)](https://github.com/intel/xvec/actions/workflows/smoke.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0_WITH_LLVM--exception-blue.svg)](LICENSE.txt)
